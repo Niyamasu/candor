@@ -1,0 +1,272 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://candor.invalid/schemas/plan-report.schema.json",
+  "title": "Candor cleanup plan report",
+  "description": "The read-only cleanup plan (the dry-run output): every item with its size, reason, risk, action and cloud warning, the skipped candidates, the totals by risk (with the bytes a same-volume quarantine frees only after purge) and the plan hash the user confirms. Written by candor_core::report::plan_report::to_json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "report_kind",
+    "plan_schema_version",
+    "plan_hash",
+    "plan_id",
+    "created_at",
+    "items",
+    "skipped",
+    "totals",
+    "limitations"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "report_kind": { "const": "cleanup-plan" },
+    "plan_schema_version": { "const": 1 },
+    "plan_hash": {
+      "description": "SHA-256 of the canonical JSON of the plan id and every item, as 64 lowercase hex digits.",
+      "$ref": "#/$defs/hex256"
+    },
+    "plan_id": { "type": "string" },
+    "created_at": { "$ref": "#/$defs/filetime" },
+    "items": { "type": "array", "items": { "$ref": "#/$defs/item" } },
+    "skipped": { "type": "array", "items": { "$ref": "#/$defs/skip" } },
+    "totals": { "$ref": "#/$defs/totals" },
+    "limitations": { "type": "array", "items": { "$ref": "#/$defs/limitation" } }
+  },
+  "$defs": {
+    "hex256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "filetime": {
+      "description": "100-nanosecond intervals since 1601-01-01 UTC (Windows FILETIME).",
+      "type": "integer",
+      "minimum": 0
+    },
+    "path": {
+      "description": "A path: a string when it is valid Unicode, otherwise its raw OS units (UTF-16 on Windows) so no name is lost.",
+      "oneOf": [
+        { "type": "string" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["units"],
+          "properties": {
+            "units": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+          }
+        }
+      ]
+    },
+    "os_string": {
+      "description": "An OS string as serde writes it: raw UTF-16 units on Windows, bytes elsewhere.",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "Windows": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 65535 } },
+        "Unix": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 255 } }
+      },
+      "additionalProperties": false
+    },
+    "file_key": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["volume", "file"],
+      "properties": {
+        "volume": { "type": "integer", "minimum": 0 },
+        "file": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "message": {
+      "description": "A Fluent message id with its named arguments; the text comes from the .ftl files.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "args"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "args": {
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["type", "value"],
+                "properties": { "type": { "const": "text" }, "value": { "type": "string" } }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["type", "value"],
+                "properties": { "type": { "const": "integer" }, "value": { "type": "integer" } }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["type", "value"],
+                "properties": {
+                  "type": { "const": "unsigned" },
+                  "value": { "type": "integer", "minimum": 0 }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["type", "value"],
+                "properties": { "type": { "const": "decimal" }, "value": { "type": "number" } }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "risk": { "enum": ["safe", "review", "advanced"] },
+    "os_command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["program", "args"],
+      "properties": {
+        "program": { "enum": ["dism", "cleanmgr", "vssadmin", "powercfg", "windows-power-shell"] },
+        "args": { "type": "array", "items": { "$ref": "#/$defs/os_string" } }
+      }
+    },
+    "action": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": { "kind": { "enum": ["recycle", "quarantine", "permanent-delete", "report-only"] } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "command", "dry_run", "needs_admin"],
+          "properties": {
+            "kind": { "const": "os-mechanism" },
+            "command": { "$ref": "#/$defs/os_command" },
+            "dry_run": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/os_command" }] },
+            "needs_admin": { "type": "boolean" }
+          }
+        }
+      ]
+    },
+    "rule_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule_id", "rule_version", "ruleset_id", "ruleset_version", "ruleset_hash"],
+      "properties": {
+        "rule_id": { "type": "string" },
+        "rule_version": { "type": "string" },
+        "ruleset_id": { "type": "string" },
+        "ruleset_version": { "type": "string" },
+        "ruleset_hash": {
+          "description": "SHA-256 of the rule file bytes, as 32 byte values.",
+          "type": "array",
+          "minItems": 32,
+          "maxItems": 32,
+          "items": { "type": "integer", "minimum": 0, "maximum": 255 }
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "path",
+        "file_key",
+        "kind",
+        "logical_size",
+        "allocated_size",
+        "last_write",
+        "link_count",
+        "reason",
+        "risk",
+        "action",
+        "rule",
+        "cloud_warning",
+        "preselected"
+      ],
+      "properties": {
+        "id": { "type": "integer", "minimum": 0 },
+        "path": { "$ref": "#/$defs/path" },
+        "file_key": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/file_key" }] },
+        "kind": { "enum": ["file", "directory", "mechanism"] },
+        "logical_size": { "type": "integer", "minimum": 0 },
+        "allocated_size": {
+          "description": "Allocated bytes; an unknown allocated size is charged the logical size.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "last_write": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/filetime" }] },
+        "link_count": { "type": "integer", "minimum": 0 },
+        "reason": { "$ref": "#/$defs/message" },
+        "risk": { "$ref": "#/$defs/risk" },
+        "action": { "$ref": "#/$defs/action" },
+        "rule": { "$ref": "#/$defs/rule_ref" },
+        "cloud_warning": {
+          "description": "The cloud provider syncing the item (rule 7): deleting it here also deletes it from the cloud. Such items are never Safe and never pre-selected.",
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name"],
+              "properties": { "name": { "type": "string" } }
+            }
+          ]
+        },
+        "preselected": {
+          "description": "True only for Safe, actionable items without a cloud warning; Review and Advanced items never are.",
+          "type": "boolean"
+        }
+      }
+    },
+    "skip": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "rule_id", "reason"],
+      "properties": {
+        "path": { "$ref": "#/$defs/path" },
+        "rule_id": { "type": "string" },
+        "reason": {
+          "enum": [
+            "excluded",
+            "protected",
+            "in-use",
+            "cloud-placeholder",
+            "reparse-point",
+            "extra-hard-links",
+            "process-running",
+            "unreadable",
+            "changed-since-plan",
+            "no-recycle-bin"
+          ]
+        }
+      }
+    },
+    "totals": {
+      "description": "Totals over the actionable lines (report-only lines excluded), indexed Safe, Review, Advanced.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "allocated_bytes", "quarantine_bytes_freed_only_after_purge"],
+      "properties": {
+        "items": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "integer", "minimum": 0 } },
+        "allocated_bytes": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "integer", "minimum": 0 } },
+        "quarantine_bytes_freed_only_after_purge": {
+          "description": "Bytes moved to a quarantine store on the same volume: 0 bytes are freed until the quarantine is purged (rule 6).",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "limitation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["what", "why", "how_to_enable", "severity"],
+      "properties": {
+        "what": { "$ref": "#/$defs/message" },
+        "why": { "$ref": "#/$defs/message" },
+        "how_to_enable": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/message" }] },
+        "severity": { "enum": ["info", "partial", "unavailable"] }
+      }
+    }
+  }
+}

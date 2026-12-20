@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://candor.invalid/schemas/execution-report.schema.json",
+  "title": "Candor execution report",
+  "description": "What a confirmed cleanup plan's run did to each item, the free space measured before and after on every touched volume, the Limitations and the audit head. Written by candor_core::report::execution_report::to_json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "report_kind",
+    "plan_id",
+    "plan_hash",
+    "results",
+    "measurements",
+    "totals",
+    "elevations",
+    "limitations",
+    "audit_head"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "report_kind": { "const": "execution" },
+    "plan_id": { "type": "string" },
+    "plan_hash": { "$ref": "#/$defs/hex256" },
+    "results": { "type": "array", "items": { "$ref": "#/$defs/result" } },
+    "measurements": { "type": "array", "items": { "$ref": "#/$defs/measurement" } },
+    "totals": { "$ref": "#/$defs/totals" },
+    "elevations": { "type": "array", "items": { "$ref": "#/$defs/elevation" } },
+    "limitations": { "type": "array", "items": { "$ref": "#/$defs/limitation" } },
+    "audit_head": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["seq", "hash"],
+          "properties": {
+            "seq": { "type": "integer", "minimum": 1 },
+            "hash": { "$ref": "#/$defs/hex256" }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "hex256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "path": {
+      "description": "A path: plain text when it is valid Unicode, else its UTF-16 code units.",
+      "oneOf": [
+        { "type": "string" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["units"],
+          "properties": {
+            "units": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 65535 } }
+          }
+        }
+      ]
+    },
+    "message": {
+      "description": "A Fluent message id and its named arguments.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "args"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "args": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "value"],
+            "properties": {
+              "type": { "enum": ["text", "integer", "unsigned", "decimal"] },
+              "value": { "type": ["string", "number"] }
+            }
+          }
+        }
+      }
+    },
+    "limitation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["what", "why", "how_to_enable", "severity"],
+      "properties": {
+        "what": { "$ref": "#/$defs/message" },
+        "why": { "$ref": "#/$defs/message" },
+        "how_to_enable": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/message" }] },
+        "severity": { "enum": ["info", "partial", "unavailable"] }
+      }
+    },
+    "skip_reason": {
+      "enum": [
+        "excluded",
+        "protected",
+        "in-use",
+        "cloud-placeholder",
+        "reparse-point",
+        "extra-hard-links",
+        "process-running",
+        "unreadable",
+        "changed-since-plan",
+        "no-recycle-bin"
+      ]
+    },
+    "result": {
+      "type": "object",
+      "required": ["item", "path", "rule_id", "action", "allocated_size", "outcome", "audit_seq"],
+      "properties": {
+        "item": { "type": "integer", "minimum": 0 },
+        "path": { "$ref": "#/$defs/path" },
+        "rule_id": { "type": "string" },
+        "action": { "enum": ["recycle", "quarantine", "permanent-delete", "os-mechanism", "report-only"] },
+        "allocated_size": { "type": "integer", "minimum": 0 },
+        "outcome": { "enum": ["done", "skipped", "failed"] },
+        "reason": { "$ref": "#/$defs/skip_reason" },
+        "error": { "$ref": "#/$defs/message" },
+        "audit_seq": { "oneOf": [{ "type": "null" }, { "type": "integer", "minimum": 1 }] }
+      },
+      "unevaluatedProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "outcome": { "const": "skipped" } } },
+          "then": { "required": ["reason"] }
+        },
+        {
+          "if": { "properties": { "outcome": { "const": "failed" } } },
+          "then": { "required": ["error"] }
+        }
+      ]
+    },
+    "measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["volume_root", "free_before", "free_after", "freed_bytes"],
+      "properties": {
+        "volume_root": { "$ref": "#/$defs/path" },
+        "free_before": { "type": "integer", "minimum": 0 },
+        "free_after": { "oneOf": [{ "type": "null" }, { "type": "integer", "minimum": 0 }] },
+        "freed_bytes": {
+          "description": "Free bytes after minus before; negative when free space shrank.",
+          "oneOf": [{ "type": "null" }, { "type": "integer" }]
+        }
+      }
+    },
+    "totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["done", "skipped", "failed", "freed_bytes", "held_until_purge_bytes"],
+      "properties": {
+        "done": { "type": "integer", "minimum": 0 },
+        "skipped": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "freed_bytes": { "type": "integer" },
+        "held_until_purge_bytes": {
+          "description": "Bytes moved into a quarantine store on the same drive: freed only when the quarantine is purged.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "elevation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "program", "reason"],
+      "properties": {
+        "items": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "minItems": 1 },
+        "program": { "enum": ["dism", "cleanmgr", "vssadmin", "powercfg", "windows-power-shell"] },
+        "reason": { "$ref": "#/$defs/message" }
+      }
+    }
+  }
+}
