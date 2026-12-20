@@ -1,0 +1,50 @@
+---
+source: crates/candor-cli/tests/cli_snapshots.rs
+expression: text
+---
+Sample 3 of 3. Processes listed: 6; could not be opened: 1.
+
+Memory
+Physical memory 16.00 GiB, available 6.00 GiB. Committed 12.00 GiB of a 24.00 GiB limit.
+  Available (standby, free and zero lists)    6.00 GiB
+      Memory Windows can hand out at once. Microsoft: "Standby pages are essentially cache", so a small free list is normal.
+  Modified page list                        300.00 MiB
+      Pages removed from working sets that must be written to disk before they can be reused.
+  Process private working sets              562.00 MiB
+      Pages each process alone uses. Shared pages are left out, because they sit in every process that maps them.
+  Compressed memory store                   420.00 MiB
+      Pages Windows compressed instead of writing them to disk; they live in the Memory Compression process.
+  Kernel pools (paged and non-paged)        768.00 MiB
+      Memory the Windows kernel and drivers allocated for themselves and that is in physical memory now (the resident paged pool plus the non-paged pool); it belongs to no process.
+  Not attributed to a process                 8.00 GiB
+      The total minus every line above: shared pages, the system working set, driver-locked and hardware-reserved memory. Splitting it needs administrator rights.
+These lines add up exactly to the physical memory total.
+  Adding up the processes' memory never gives the total: shared pages appear in every process that maps them, and pools and the system cache belong to no process. Candor adds private working sets only, so the lines above sum exactly to the total.
+  Committed memory: 12884901888 bytes of a 25769803776 byte limit. Commit is charged when memory is allocated; physical memory only when its pages are touched, so the two are shown apart.
+  Of the available memory, 5368709120 bytes are standby cache and 1073741824 bytes are free or zeroed.
+  One process had no readable private working set; its pages are counted as not attributed.
+
+Applications, by private memory
+       Private      Commit     CPU Procs  Application
+    504.00 MiB  524.00 MiB   12.5%     2  chrome.exe
+      chrome.exe and one child process running the same program.
+    400.00 MiB  410.00 MiB    0.0%     1  Memory Compression
+      Memory Compression on its own.
+     50.00 MiB   60.00 MiB    0.0%     1  svchost.exe
+      Runs the service Dnscache.
+      Several services share this process; Windows does not report memory per service, so the group shows their combined use.
+      8.00 MiB   18.00 MiB    0.0%     1  candor.exe
+      candor.exe on its own.
+           0 B         0 B       -     1  protected.exe
+      protected.exe on its own.
+
+Memory that keeps growing
+  The "keeps growing" check needs 10 samples; 3 taken so far.
+
+Candor's own cost
+Process 4242: working set 28.00 MiB (peak 38.00 MiB), private commit 18.00 MiB, CPU time 1.00 s, CPU use 0.0%.
+
+What this result cannot show
+- The private working set of each process comes from performance counters on this Windows build.
+  Why: Reading it per process needs Windows 10 22H2 or Windows 11 22H2 with the September 2023 update or later.
+  How to enable it: Install the latest Windows updates.

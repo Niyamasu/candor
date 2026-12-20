@@ -1,0 +1,11 @@
+---
+source: crates/candor-cli/tests/system_flow.rs
+expression: text
+---
+Windows sends TRIM: NTFS unknown, ReFS unknown.
+No battery
+BitLocker status unknown (the output was not recognized); report only, nothing is changed.
+- Whether Windows sends TRIM is unknown.
+  Why: The fsutil output had no DisableDeleteNotify value Candor could read (localized or unexpected output).
+- The BitLocker status is unknown (report only).
+  Why: The manage-bde output was not in the English layout Candor reads (localized output).

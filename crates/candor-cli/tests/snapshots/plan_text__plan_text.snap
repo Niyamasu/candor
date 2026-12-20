@@ -1,0 +1,36 @@
+---
+source: crates/candor-cli/tests/plan_text.rs
+expression: text
+---
+Cleanup plan (dry run)
+Plan plan-0000000000000001, 3 items. Plan code: 18d72833861ba49cb3dbdf58d70837bdf8ddbd9538002355dc993db9e9f61300
+
+Items
+[x] 1. Safe, Quarantine, 4.00 KiB: C:\Users\me\AppData\Local\Temp\old.tmp
+    Why: Matched by rule win.user-temp. Rule: win.user-temp.
+[ ] 2. Review, Quarantine, 2.00 KiB: C:\Users\me\OneDrive\notes.tmp
+    Why: Matched by rule win.user-temp. Rule: win.user-temp.
+[ ] 3. Advanced, Windows tool, 0 B: 
+    Why: Matched by rule win.user-temp. Rule: win.user-temp.
+    Runs the Windows tool %SystemRoot%\System32\Dism.exe.
+    It needs administrator rights; Candor asks only for this step and says why.
+
+Cloud-synced items
+C:\Users\me\OneDrive\notes.tmp: This file is in a folder synced by OneDrive. Deleting it here also deletes it from the cloud and from your other devices. Candor's quarantine keeps only this PC's copy.
+
+Not included
+C:\Users\me\AppData\Local\Temp\held.tmp: Another program has it open. (rule win.user-temp)
+
+Totals
+Safe: 1 items, 4096 bytes
+Review: 1 items, 2048 bytes
+Advanced: 1 items, 0 bytes
+6144 bytes go to quarantine on the same drive: 0 bytes are freed until you purge the quarantine.
+
+What could not be checked
+- The running programs could not be listed, so rules that need a program closed were skipped.
+  Why: Each file is handled by one plan line only.
+
+To run the items marked [x]: candor clean run --plan plan-0000000000000001 --confirm 18d72833861ba49cb3dbdf58d70837bdf8ddbd9538002355dc993db9e9f61300
+Items marked [ ] run only when you name them with --item. Review items are never pre-selected.
+Nothing is deleted permanently by a cleanup: files go to the Recycle Bin or to Candor's quarantine. Deleting quarantined files permanently is a separate step: candor quarantine purge.

@@ -1,0 +1,17 @@
+---
+source: crates/candor-cli/tests/cli_snapshots.rs
+expression: out.into_text()
+---
+
+What this result cannot show
+- The scan stopped adding entries after 1000000 items.
+  Why: The scan model numbers its entries with 32-bit indexes.
+  How to enable it: Scan a smaller folder, or scan each top-level folder separately.
+- The list of drives and their free space is missing.
+  Why: This needs administrator rights, and default commands never ask for them.
+  How to enable it: Run the elevated command for this operation; Candor says why before it asks.
+- Candor's own memory and CPU use is not shown.
+  Why: Candor's own process was not in the process list, or its counters could not be read.
+- The private working set of each process comes from performance counters on this Windows build.
+  Why: Reading it per process needs Windows 10 22H2 or Windows 11 22H2 with the September 2023 update or later.
+  How to enable it: Install the latest Windows updates.

@@ -1,0 +1,16 @@
+---
+source: crates/candor-cli/tests/system_flow.rs
+assertion_line: 476
+expression: text
+---
+Drive 0 Fake NVMe: NVMe, SSD, TRIM supported: yes, size 953.67 MiB, volumes W:.
+    NVMe health: health not available through this connection
+Drive 1: other bus, type unknown, TRIM supported: unknown, size unknown, volumes none.
+    NVMe health: not applicable to this drive
+Windows sends TRIM: NTFS unknown, ReFS unknown.
+No battery
+BitLocker status unknown (the output was not recognized); report only, nothing is changed.
+- Whether Windows sends TRIM is unknown.
+  Why: The fsutil output had no DisableDeleteNotify value Candor could read (localized or unexpected output).
+- The BitLocker status is unknown (report only).
+  Why: The manage-bde output was not in the English layout Candor reads (localized output).

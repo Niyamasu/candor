@@ -1,0 +1,14 @@
+---
+source: crates/candor-cli/tests/plan_text.rs
+expression: text
+---
+Dry run of the confirmed plan (code 18d72833861ba49cb3dbdf58d70837bdf8ddbd9538002355dc993db9e9f61300): 1 items would run.
+[x] 1. Safe, Quarantine, 4.00 KiB: C:\Users\me\AppData\Local\Temp\old.tmp
+[x] 2. Review, Quarantine, 2.00 KiB: C:\Users\me\OneDrive\notes.tmp
+    Would be skipped now: This path is on your exclusion list.
+
+Cloud-synced items
+C:\Users\me\OneDrive\notes.tmp: This file is in a folder synced by OneDrive. Deleting it here also deletes it from the cloud and from your other devices. Candor's quarantine keeps only this PC's copy.
+6144 bytes go to quarantine on the same drive: 0 bytes are freed until you purge the quarantine.
+
+Dry run: nothing was changed.

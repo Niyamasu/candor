@@ -1,0 +1,28 @@
+---
+source: crates/candor-cli/tests/cli_snapshots.rs
+expression: text
+---
+Candor scan of X:\data
+Stopped with Ctrl+C: this result is partial. Folders not read are marked with "+", and their sizes are at least what is shown.
+Files: 0. Folders: 1. Size: 0 B logical, 0 B on disk.
+Not followed or not read: 0 links and junctions, 0 cloud-only items. Counted once: 0 extra hard-link names.
+A "+" after a size means part of it could not be read, so the real size is at least that much.
+
+Space per drive
+  Drive       File system         Used        Free       Total  Label
+  X:\         NTFS          380.00 GiB  120.00 GiB  500.00 GiB  Data
+
+Largest items in X:\data
+(nothing)
+
+Largest folders
+(nothing)
+
+Largest files
+(nothing)
+
+Space per file type
+(nothing)
+
+Paths that could not be read
+None.

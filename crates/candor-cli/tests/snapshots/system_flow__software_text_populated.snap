@@ -1,0 +1,10 @@
+---
+source: crates/candor-cli/tests/system_flow.rs
+assertion_line: 496
+expression: text
+---
+Installed programs: 1. Reported by installers: 0 B. Measured: 0 B (1 not measured).
+Not listed: 0 system components, 0 updates and child entries, 0 without a name, 0 frameworks.
+uninstall/hkcu/native/FakeTool  Fake Tool
+    Reported: unknown. Measured: unknown. Install date: not recorded. Last seen used (approximate): Unknown. Uninstall: not available.
+Last use comes from UserAssist, which is weak evidence: Windows 10 and later record entries without a run and do not count command-line starts. Candor never recommends an uninstall on last use alone.

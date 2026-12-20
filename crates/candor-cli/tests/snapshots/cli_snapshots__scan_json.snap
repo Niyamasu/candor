@@ -1,0 +1,242 @@
+---
+source: crates/candor-cli/tests/cli_snapshots.rs
+expression: json
+---
+{
+  "schema_version": 1,
+  "kind": "scan",
+  "target": "X:\\data",
+  "status": "completed",
+  "ranked_by": "allocated",
+  "totals": {
+    "logical_bytes": 4898951504,
+    "allocated_bytes": 4898951504,
+    "files": 9,
+    "folders": 9,
+    "links": 0,
+    "cloud_placeholders": 0,
+    "hard_link_repeats": 0,
+    "incomplete": true
+  },
+  "drives": [
+    {
+      "mount": "X:\\",
+      "label": "Data",
+      "file_system": "NTFS",
+      "total_bytes": 536870912000,
+      "used_bytes": 408021893120,
+      "free_bytes": 128849018880
+    }
+  ],
+  "top_level": [
+    {
+      "path": "X:\\data\\video",
+      "logical_bytes": 3955228672,
+      "allocated_bytes": 3955228672,
+      "incomplete": false
+    },
+    {
+      "path": "X:\\data\\archive",
+      "logical_bytes": 943722496,
+      "allocated_bytes": 943722496,
+      "incomplete": false
+    },
+    {
+      "path": "X:\\data\\links",
+      "logical_bytes": 204,
+      "allocated_bytes": 204,
+      "incomplete": false
+    },
+    {
+      "path": "X:\\data\\docs",
+      "logical_bytes": 132,
+      "allocated_bytes": 132,
+      "incomplete": false
+    },
+    {
+      "path": "X:\\data\\empty",
+      "logical_bytes": 0,
+      "allocated_bytes": 0,
+      "incomplete": false
+    }
+  ],
+  "largest_folders": [
+    {
+      "path": "X:\\data\\video",
+      "logical_bytes": 3955228672,
+      "allocated_bytes": 3955228672,
+      "incomplete": false
+    },
+    {
+      "path": "X:\\data\\archive",
+      "logical_bytes": 943722496,
+      "allocated_bytes": 943722496,
+      "incomplete": false
+    },
+    {
+      "path": "X:\\data\\links",
+      "logical_bytes": 204,
+      "allocated_bytes": 204,
+      "incomplete": false
+    },
+    {
+      "path": "X:\\data\\docs",
+      "logical_bytes": 132,
+      "allocated_bytes": 132,
+      "incomplete": false
+    },
+    {
+      "path": "X:\\data\\docs\\copy",
+      "logical_bytes": 16,
+      "allocated_bytes": 16,
+      "incomplete": false
+    }
+  ],
+  "largest_files": [
+    {
+      "path": "X:\\data\\video\\holiday.mp4",
+      "logical_bytes": 3221225472,
+      "allocated_bytes": 3221225472,
+      "incomplete": false
+    },
+    {
+      "path": "X:\\data\\archive\\2019.zip",
+      "logical_bytes": 943718400,
+      "allocated_bytes": 943718400,
+      "incomplete": false
+    },
+    {
+      "path": "X:\\data\\video\\clip.mp4",
+      "logical_bytes": 734003200,
+      "allocated_bytes": 734003200,
+      "incomplete": false
+    },
+    {
+      "path": "X:\\data\\archive\\notes.txt",
+      "logical_bytes": 4096,
+      "allocated_bytes": 4096,
+      "incomplete": false
+    },
+    {
+      "path": "X:\\data\\links\\broken.lnk",
+      "logical_bytes": 196,
+      "allocated_bytes": 196,
+      "incomplete": false
+    }
+  ],
+  "file_types": [
+    {
+      "extension": "mp4",
+      "files": 2,
+      "logical_bytes": 3955228672,
+      "allocated_bytes": 3955228672
+    },
+    {
+      "extension": "zip",
+      "files": 1,
+      "logical_bytes": 943718400,
+      "allocated_bytes": 943718400
+    },
+    {
+      "extension": "txt",
+      "files": 1,
+      "logical_bytes": 4096,
+      "allocated_bytes": 4096
+    },
+    {
+      "extension": "lnk",
+      "files": 2,
+      "logical_bytes": 204,
+      "allocated_bytes": 204
+    },
+    {
+      "extension": "",
+      "files": 1,
+      "logical_bytes": 100,
+      "allocated_bytes": 100
+    }
+  ],
+  "old_files": {
+    "min_age_days": 365,
+    "count": 2,
+    "logical_bytes": 943722496,
+    "allocated_bytes": 943722496,
+    "unknown_time": 0,
+    "files": [
+      {
+        "path": "X:\\data\\archive\\2019.zip",
+        "last_write": "2021-06-28",
+        "age_days": 2000,
+        "logical_bytes": 943718400,
+        "allocated_bytes": 943718400
+      },
+      {
+        "path": "X:\\data\\archive\\notes.txt",
+        "last_write": "2025-11-14",
+        "age_days": 400,
+        "logical_bytes": 4096,
+        "allocated_bytes": 4096
+      }
+    ]
+  },
+  "duplicates": {
+    "min_size": 8,
+    "status": "completed",
+    "groups_found": 1,
+    "redundant_bytes": 16,
+    "bytes_read": 32,
+    "skipped_cloud": 0,
+    "groups": [
+      {
+        "size": 16,
+        "redundant_bytes": 16,
+        "sha256": "d761d406af2a4a5a15f67c924378ed88d1f85c13f1a37fc7366f59789b3bcd65",
+        "paths": [
+          "X:\\data\\docs\\a.bin",
+          "X:\\data\\docs\\copy\\a.bin"
+        ]
+      }
+    ]
+  },
+  "empty_folders": {
+    "count": 2,
+    "unknown": 1,
+    "topmost": [
+      "X:\\data\\empty"
+    ]
+  },
+  "shortcuts": {
+    "checked": 2,
+    "broken": 1,
+    "cancelled": false,
+    "findings": [
+      {
+        "path": "X:\\data\\links\\broken.lnk",
+        "target": "X:\\gone\\report.docx",
+        "state": "storage-shortcut-broken",
+        "message": "Broken: the target is missing from a connected local drive."
+      },
+      {
+        "path": "X:\\data\\links\\bad.lnk",
+        "target": null,
+        "state": "storage-shortcut-unparseable",
+        "message": "Not a valid shortcut file."
+      }
+    ]
+  },
+  "unreadable": {
+    "total": 1,
+    "by_kind": {
+      "storage-issue-access-denied": 1
+    },
+    "paths": [
+      {
+        "path": "X:\\data\\locked",
+        "kind": "storage-issue-access-denied",
+        "code": null,
+        "message": "Access denied: X:\\data\\locked"
+      }
+    ]
+  },
+  "limitations": []
+}

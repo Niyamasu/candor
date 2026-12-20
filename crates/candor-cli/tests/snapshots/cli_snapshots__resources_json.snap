@@ -1,0 +1,141 @@
+---
+source: crates/candor-cli/tests/cli_snapshots.rs
+expression: json
+---
+{
+  "schema_version": 1,
+  "kind": "resources",
+  "sample": 3,
+  "samples_planned": 3,
+  "interval_millis": 2000,
+  "cancelled": false,
+  "memory": {
+    "physical_total": 17179869184,
+    "physical_available": 6442450944,
+    "commit_total": 12884901888,
+    "commit_limit": 25769803776,
+    "lines": [
+      {
+        "kind": "Available",
+        "label": "Available (standby, free and zero lists)",
+        "explanation": "Memory Windows can hand out at once. Microsoft: \"Standby pages are essentially cache\", so a small free list is normal.",
+        "bytes": 6442450944
+      },
+      {
+        "kind": "ModifiedList",
+        "label": "Modified page list",
+        "explanation": "Pages removed from working sets that must be written to disk before they can be reused.",
+        "bytes": 314572800
+      },
+      {
+        "kind": "ProcessPrivate",
+        "label": "Process private working sets",
+        "explanation": "Pages each process alone uses. Shared pages are left out, because they sit in every process that maps them.",
+        "bytes": 589299712
+      },
+      {
+        "kind": "CompressedStore",
+        "label": "Compressed memory store",
+        "explanation": "Pages Windows compressed instead of writing them to disk; they live in the Memory Compression process.",
+        "bytes": 440401920
+      },
+      {
+        "kind": "KernelPools",
+        "label": "Kernel pools (paged and non-paged)",
+        "explanation": "Memory the Windows kernel and drivers allocated for themselves and that is in physical memory now (the resident paged pool plus the non-paged pool); it belongs to no process.",
+        "bytes": 805306368
+      },
+      {
+        "kind": "NotAttributed",
+        "label": "Not attributed to a process",
+        "explanation": "The total minus every line above: shared pages, the system working set, driver-locked and hardware-reserved memory. Splitting it needs administrator rights.",
+        "bytes": 8587837440
+      }
+    ],
+    "lines_sum_to_total": true,
+    "notes": [
+      "Adding up the processes' memory never gives the total: shared pages appear in every process that maps them, and pools and the system cache belong to no process. Candor adds private working sets only, so the lines above sum exactly to the total.",
+      "Committed memory: 12884901888 bytes of a 25769803776 byte limit. Commit is charged when memory is allocated; physical memory only when its pages are touched, so the two are shown apart.",
+      "Of the available memory, 5368709120 bytes are standby cache and 1073741824 bytes are free or zeroed.",
+      "One process had no readable private working set; its pages are counted as not attributed."
+    ],
+    "error": null,
+    "error_code": null
+  },
+  "processes": {
+    "listed": 6,
+    "denied": 1,
+    "with_issue": 1
+  },
+  "applications": [
+    {
+      "label": "chrome.exe",
+      "reason": "chrome.exe and one child process running the same program.",
+      "processes": 2,
+      "private_working_set": 528482304,
+      "private_commit": 549453824,
+      "working_set": 570425344,
+      "cpu_percent": 12.5,
+      "note": null
+    },
+    {
+      "label": "Memory Compression",
+      "reason": "Memory Compression on its own.",
+      "processes": 1,
+      "private_working_set": 419430400,
+      "private_commit": 429916160,
+      "working_set": 440401920,
+      "cpu_percent": 0.0,
+      "note": null
+    },
+    {
+      "label": "svchost.exe",
+      "reason": "Runs the service Dnscache.",
+      "processes": 1,
+      "private_working_set": 52428800,
+      "private_commit": 62914560,
+      "working_set": 73400320,
+      "cpu_percent": 0.0,
+      "note": "Several services share this process; Windows does not report memory per service, so the group shows their combined use."
+    },
+    {
+      "label": "candor.exe",
+      "reason": "candor.exe on its own.",
+      "processes": 1,
+      "private_working_set": 8388608,
+      "private_commit": 18874368,
+      "working_set": 29360128,
+      "cpu_percent": 0.0,
+      "note": null
+    },
+    {
+      "label": "protected.exe",
+      "reason": "protected.exe on its own.",
+      "processes": 1,
+      "private_working_set": 0,
+      "private_commit": 0,
+      "working_set": 0,
+      "cpu_percent": null,
+      "note": null
+    }
+  ],
+  "growing": [],
+  "growth_note": "The \"keeps growing\" check needs 10 samples; 3 taken so far.",
+  "self_cost": {
+    "pid": 4242,
+    "working_set": 29360128,
+    "peak_working_set": 39845888,
+    "private_commit": 18874368,
+    "cpu_seconds": 1.0,
+    "cpu_percent": 0.0
+  },
+  "limitations": [
+    {
+      "severity": "info",
+      "id": "os-resources-private-ws-what",
+      "what": "The private working set of each process comes from performance counters on this Windows build.",
+      "why": "Reading it per process needs Windows 10 22H2 or Windows 11 22H2 with the September 2023 update or later.",
+      "how_to_enable": "Install the latest Windows updates."
+    }
+  ]
+}

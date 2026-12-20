@@ -1,0 +1,13 @@
+---
+source: crates/candor-cli/tests/system_flow.rs
+expression: text
+---
+Startup items: 1
+[Review] run:user:native:Helper  Run (registry): Helper
+    State: enabled. Publisher: Not signed.
+    Program: D:\Tools\helper.exe
+- The service list may be incomplete: Windows hides services that refuse status queries.
+  Why: Windows leaves out services whose security settings refuse a status query from this account.
+- Boot-time history and the items that slowed startup.
+  Why: This needs administrator rights, and default commands never ask for them.
+  How to enable it: Run the elevated command for this operation; Candor says why before it asks.

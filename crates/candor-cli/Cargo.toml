@@ -1,0 +1,44 @@
+[package]
+name = "candor-cli"
+description = "The candor command-line front end."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+name = "candor_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "candor"
+path = "src/main.rs"
+
+[dependencies]
+candor-core.workspace = true
+candor-os.workspace = true
+candor-rules.workspace = true
+clap.workspace = true
+fluent-bundle.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+unic-langid.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+candor-os-windows.workspace = true
+ctrlc.workspace = true
+
+[build-dependencies]
+embed-resource.workspace = true
+
+[dev-dependencies]
+candor-testkit.workspace = true
+insta.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,13 @@
+---
+source: crates/candor-cli/tests/plan_text.rs
+expression: text
+---
+Ran plan plan-0000000000000001 (code 18d72833861ba49cb3dbdf58d70837bdf8ddbd9538002355dc993db9e9f61300).
+Item 1: done.
+Item 2: Skipped: the path or rule is on your exclusion list.
+
+Free space, measured before and after
+C:\: 9.54 MiB before, 9.54 MiB after (0 B freed).
+4096 bytes go to quarantine on the same drive: 0 bytes are freed until you purge the quarantine.
+
+Recorded in history as record 7. "candor report 7" prints the report.

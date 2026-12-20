@@ -1,0 +1,73 @@
+---
+source: crates/candor-cli/tests/cli_snapshots.rs
+expression: text
+---
+Candor scan of X:\data
+Every folder that could be opened was read.
+Files: 9. Folders: 9. Size: 4.56 GiB logical, 4.56 GiB on disk.
+Not followed or not read: 0 links and junctions, 0 cloud-only items. Counted once: 0 extra hard-link names.
+A "+" after a size means part of it could not be read, so the real size is at least that much.
+
+Space per drive
+  Drive       File system         Used        Free       Total  Label
+  X:\         NTFS          380.00 GiB  120.00 GiB  500.00 GiB  Data
+
+Largest items in X:\data
+       Logical     On disk  Path
+      3.68 GiB    3.68 GiB  X:\data\video
+    900.00 MiB  900.00 MiB  X:\data\archive
+         204 B       204 B  X:\data\links
+         132 B       132 B  X:\data\docs
+           0 B         0 B  X:\data\empty
+
+Largest folders
+       Logical     On disk  Path
+      3.68 GiB    3.68 GiB  X:\data\video
+    900.00 MiB  900.00 MiB  X:\data\archive
+         204 B       204 B  X:\data\links
+         132 B       132 B  X:\data\docs
+          16 B        16 B  X:\data\docs\copy
+
+Largest files
+       Logical     On disk  Path
+      3.00 GiB    3.00 GiB  X:\data\video\holiday.mp4
+    900.00 MiB  900.00 MiB  X:\data\archive\2019.zip
+    700.00 MiB  700.00 MiB  X:\data\video\clip.mp4
+      4.00 KiB    4.00 KiB  X:\data\archive\notes.txt
+         196 B       196 B  X:\data\links\broken.lnk
+
+Space per file type
+  Type             Files     Logical     On disk
+  .mp4                 2    3.68 GiB    3.68 GiB
+  .zip                 1  900.00 MiB  900.00 MiB
+  .txt                 1    4.00 KiB    4.00 KiB
+  .lnk                 2       204 B       204 B
+  (none)               1       100 B       100 B
+
+Files last written more than 365 days ago
+Old files: 2, taking 900.00 MiB logical and 900.00 MiB on disk. Files without a last-write time: 0.
+  Last write       Logical     On disk  Path
+  2021-06-28    900.00 MiB  900.00 MiB  X:\data\archive\2019.zip
+  2025-11-14      4.00 KiB    4.00 KiB  X:\data\archive\notes.txt
+
+Duplicate files of at least 8 B
+Groups of identical files: 1. Space taken by the extra copies: 16 B. Content read: 32 B.
+  2 copies of 16 B (16 B in extra copies):
+      X:\data\docs\a.bin
+      X:\data\docs\copy\a.bin
+
+Empty folders
+Empty folders: 2 (the topmost are listed). Not counted, because something under them could not be read: 1.
+  X:\data\empty
+
+Shortcuts
+Shortcuts checked: 2. Broken: 1. Shortcuts that are not plainly valid:
+  X:\data\links\broken.lnk
+    Target: X:\gone\report.docx
+    Broken: the target is missing from a connected local drive.
+  X:\data\links\bad.lnk
+    Not a valid shortcut file.
+
+Paths that could not be read
+Paths that could not be read completely: 1. Sizes above them are at least what is shown.
+  Access denied: X:\data\locked
