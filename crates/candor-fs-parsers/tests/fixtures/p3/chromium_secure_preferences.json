@@ -1,0 +1,27 @@
+{
+  "extensions": {
+    "settings": {
+      "aapocclcgogkmnckokdopfmhonfmgoek": {
+        "active_permissions": { "api": [] },
+        "from_webstore": true,
+        "location": 1,
+        "manifest": { "name": "Slides", "version": "0.10" },
+        "path": "aapocclcgogkmnckokdopfmhonfmgoek\\0.10_0",
+        "state": 1
+      },
+      "ghbmnnjooekpmoecnnnilnnbdlolhkhi": {
+        "disable_reasons": [1],
+        "from_webstore": true,
+        "location": 1,
+        "manifest": { "name": "Google Docs Offline", "version": "1.97.1" },
+        "path": "ghbmnnjooekpmoecnnnilnnbdlolhkhi\\1.97.1_0"
+      },
+      "mhjfbmdgcfjbbpaeojofohoefgiehjai": {
+        "location": 5,
+        "manifest": { "name": "Chrome PDF Viewer", "version": "1" },
+        "path": "C:\\Program Files\\Google\\Chrome\\Application\\resources\\pdf"
+      }
+    }
+  },
+  "protection": { "macs": { "extensions": { "settings": {} } } }
+}
