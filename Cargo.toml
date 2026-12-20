@@ -1,0 +1,79 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "xtask"]
+exclude = ["fuzz"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+rust-version = "1.92"
+
+[workspace.dependencies]
+# Workspace crates.
+candor-core = { path = "crates/candor-core" }
+candor-os = { path = "crates/candor-os" }
+candor-os-windows = { path = "crates/candor-os-windows" }
+candor-fs-parsers = { path = "crates/candor-fs-parsers" }
+candor-rules = { path = "crates/candor-rules" }
+candor-testkit = { path = "crates/candor-testkit" }
+
+# Third-party crates (versions from crates.io, 2026-12-19).
+clap = { version = "4.6.10", features = ["derive"] }
+crc32fast = "1.5.6"
+criterion = "0.8.2"
+crossbeam-channel = "0.5.17"
+ctrlc = "3.5.4"
+embed-resource = "3.0.12"
+fatfs = { version = "0.3.6", default-features = false, features = ["std", "alloc"] }
+fluent-bundle = "0.16.0"
+globset = "0.4.22"
+insta = { version = "1.49.0", features = ["json"] }
+jsonschema = { version = "0.66.1", default-features = false }
+mft = { version = "0.11.0", default-features = false }
+proptest = "1.12.0"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+schemars = "1.2.3"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+tauri = "2.13.1"
+tauri-build = "2.8.1"
+thiserror = "2.0.21"
+toml = "1.2.3"
+tracing = "0.1.45"
+tracing-appender = "0.2.6"
+tracing-subscriber = { version = "0.3.24", default-features = false, features = ["json", "fmt", "std", "registry", "smallvec", "tracing-log"] }
+unic-langid = "0.9.6"
+windows = "0.101.0"
+
+[workspace.lints.rust]
+missing_docs = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+missing_errors_doc = "deny"
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+missing_crate_level_docs = "deny"
+
+[profile.release]
+debug = "line-tables-only"
+# The release profile of PLAN.md "Distribution" (docs/RELEASE.md): small, whole-program optimized,
+# symbols stripped, panics unwind (a worker bug becomes a reported Limitation).
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+panic = "unwind"

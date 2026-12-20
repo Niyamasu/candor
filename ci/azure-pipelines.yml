@@ -1,0 +1,681 @@
+# Candor CI on Azure Pipelines (PLAN.md "Continuous integration", Phases 1 to 4).
+#
+# - lint (every push/PR): format, structural checks (dependency direction, unsafe policy,
+#   DEPENDENCIES.md rows, rule-file schema equal to the Rust model, and the Phase 4 raw-read
+#   write barrier: no raw-read module names GENERIC_WRITE, FILE_GENERIC_WRITE or GENERIC_ALL),
+#   clippy -D warnings,
+#   rustdoc -D warnings, and the schema validation of every rule file in /rules.
+# - test (every push/PR): every gate through `cargo xtask ci` (nextest + doctests included),
+#   then the Phase 3 real-OS integration tests with CANDOR_REAL_OS_TESTS=1 (writes only under
+#   HKCU\Software\CandorTest and the \CandorTest\ task folder, removed afterwards; disk
+#   queries read-only), then `cargo xtask budget` (artifact `budget-report`), then
+#   `cargo xtask recovery-metrics` on the synthetic FAT32/exFAT/NTFS images (artifact
+#   `recovery-metrics`, target/recovery-metrics.json).
+# - deny (every push/PR): `cargo deny check` (advisories, licenses, network-crate bans,
+#   sources).
+# - fuzz (every push/PR, Linux, nightly toolchain): each target in fuzz/fuzz_targets
+#   (rule_loader, lnk, gpu_instance, startup_approved, nvme_health_log, ata_smart, userassist,
+#   browser_extensions, battery_information, command_line, and the 13 Phase 4 parsers:
+#   ntfs_boot_sector, ntfs_file_record, ntfs_runlist, exfat_boot_sector, exfat_entry_set,
+#   fat_boot_sector, fat_dir_entry, recycle_info, carve_jpeg, carve_png, carve_zip, carve_pdf,
+#   carve_mp4) for a fixed time; crashes as `fuzz-artifacts`.
+# - elevated (push to main and the nightly schedule): the tests that need the agent's
+#   administrator token, such as restoring a foreign owner, plus the Phase 3 admin readers
+#   (boot history, service queries) with CANDOR_REAL_OS_TESTS=1 (hosted agents run as admin),
+#   and Phase 4 recovery: `cargo xtask images` creates, formats, attaches and fills the
+#   Windows-made NTFS, exFAT and FAT32 VHDX images (S1 to S7) and converts them to raw images
+#   with a ground truth, the raw-volume, VHDX-attach, Recycle Bin and MFT VM tests run
+#   (CANDOR_VM_TESTS=1), and the harness measures the Windows-made images into
+#   recovery-metrics.json (artifact `recovery-metrics-elevated`).
+# - vm (manual opt-in: run the pipeline with RUN_VM_JOB=true on a disposable VM agent pool):
+#   real DISM and Disk Cleanup runs and the share-deletion and powercfg checks, which change
+#   the machine and therefore never run on a developer PC or a shared agent.
+#
+# No secrets, service connections or variable groups are used. The pipeline runs only when
+# something under Candor/ changes.
+
+trigger:
+  branches:
+    include:
+      - "*"
+  paths:
+    include:
+      - Candor/**
+
+pr:
+  branches:
+    include:
+      - "*"
+  paths:
+    include:
+      - Candor/**
+
+schedules:
+  - cron: "0 3 * * *"
+    displayName: Nightly (elevated job)
+    branches:
+      include:
+        - main
+    always: true
+
+variables:
+  # Set to true when queuing a run by hand to add the opt-in VM job.
+  RUN_VM_JOB: false
+  # Cargo's home and build output live in the pipeline workspace, so both can be cached.
+  CARGO_HOME: $(Pipeline.Workspace)/cargo-home
+  CARGO_TARGET_DIR: $(Pipeline.Workspace)/target
+  CARGO_TERM_COLOR: never
+  # Seconds each fuzz target runs.
+  FUZZ_SECONDS: 120
+
+jobs:
+  - job: lint
+    displayName: Windows - format, structure, clippy, docs and rule schemas
+    pool:
+      vmImage: windows-latest
+    timeoutInMinutes: 50
+    variables:
+      CARGO_TOOLS: ""
+    steps:
+      - checkout: self
+        fetchDepth: 1
+
+      - task: Cache@2
+        displayName: Cache cargo home
+        inputs:
+          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          restoreKeys: |
+            cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml
+          path: $(Pipeline.Workspace)/cargo-home
+
+      - task: Cache@2
+        displayName: Cache build output
+        inputs:
+          key: 'target | "$(System.JobName)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          restoreKeys: |
+            target | "$(System.JobName)" | Candor/rust-toolchain.toml
+          path: $(Pipeline.Workspace)/target
+
+      - pwsh: |
+          $ErrorActionPreference = 'Stop'
+          $env:PATH = "$env:CARGO_HOME\bin;$env:PATH"
+          if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
+            Invoke-WebRequest https://win.rustup.rs/x86_64 -OutFile "$env:AGENT_TEMPDIRECTORY\rustup-init.exe"
+            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none
+          }
+          # Installs the channel and components named in Candor/rust-toolchain.toml.
+          rustup toolchain install
+          rustup show active-toolchain
+          foreach ($tool in $env:CARGO_TOOLS.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
+            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+              cargo install --locked $tool
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
+          Write-Host "##vso[task.prependpath]$env:CARGO_HOME\bin"
+        workingDirectory: Candor
+        displayName: Install the pinned Rust toolchain and cargo tools
+
+      - pwsh: |
+          cargo fmt --all --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:RUSTDOCFLAGS = '-D warnings'
+          cargo doc --workspace --no-deps --locked
+          exit $LASTEXITCODE
+        workingDirectory: Candor
+        displayName: fmt, clippy and rustdoc
+
+      - pwsh: |
+          # The committed schema must equal the one generated from the Rust model, and every
+          # rule file must load, validate against it and pass the lint (rules/tests trees too).
+          cargo run --quiet --locked -p candor-rules --example print_schema > "$env:AGENT_TEMPDIRECTORY\rules.schema.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $generated = Get-Content -Raw "$env:AGENT_TEMPDIRECTORY\rules.schema.json" | ConvertFrom-Json | ConvertTo-Json -Depth 100 -Compress
+          $committed = Get-Content -Raw rules/schema/rules.schema.json | ConvertFrom-Json | ConvertTo-Json -Depth 100 -Compress
+          if ($generated -ne $committed) { Write-Error 'rules/schema/rules.schema.json is stale'; exit 1 }
+          cargo test --locked -p candor-rules --test rule_files
+          exit $LASTEXITCODE
+        workingDirectory: Candor
+        displayName: Rule-file schema validation
+
+  - job: test
+    displayName: Windows - all gates (cargo xtask ci) and budget
+    pool:
+      vmImage: windows-latest
+    timeoutInMinutes: 50
+    variables:
+      CARGO_TOOLS: cargo-nextest cargo-deny
+      # Test trees are created only here (on the agent's work disk, not the system drive).
+      CANDOR_TEST_ROOT: $(Pipeline.Workspace)\candor-test-root
+    steps:
+      - checkout: self
+        fetchDepth: 1
+
+      - task: Cache@2
+        displayName: Cache cargo home
+        inputs:
+          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          restoreKeys: |
+            cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml
+          path: $(Pipeline.Workspace)/cargo-home
+
+      - task: Cache@2
+        displayName: Cache build output
+        inputs:
+          key: 'target | "$(System.JobName)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          restoreKeys: |
+            target | "$(System.JobName)" | Candor/rust-toolchain.toml
+          path: $(Pipeline.Workspace)/target
+
+      - pwsh: |
+          $ErrorActionPreference = 'Stop'
+          $env:PATH = "$env:CARGO_HOME\bin;$env:PATH"
+          if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
+            Invoke-WebRequest https://win.rustup.rs/x86_64 -OutFile "$env:AGENT_TEMPDIRECTORY\rustup-init.exe"
+            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none
+          }
+          # Installs the channel and components named in Candor/rust-toolchain.toml.
+          rustup toolchain install
+          rustup show active-toolchain
+          foreach ($tool in $env:CARGO_TOOLS.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
+            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+              cargo install --locked $tool
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
+          Write-Host "##vso[task.prependpath]$env:CARGO_HOME\bin"
+        workingDirectory: Candor
+        displayName: Install the pinned Rust toolchain and cargo tools
+
+      - pwsh: |
+          New-Item -ItemType Directory -Force $env:CANDOR_TEST_ROOT | Out-Null
+          cargo xtask ci
+          exit $LASTEXITCODE
+        workingDirectory: Candor
+        displayName: cargo xtask ci
+
+      - pwsh: |
+          # PLAN.md Phase 3 "Real-OS integration on Windows CI": the startup, software and
+          # drive tests write only under HKCU\Software\CandorTest and the \CandorTest\ task
+          # folder and remove both afterwards.
+          cargo nextest run --locked -p candor-os-windows -E 'binary(p3_startup_real_os) | binary(p3_software_drives_real_os)'
+          exit $LASTEXITCODE
+        workingDirectory: Candor
+        displayName: Real-OS integration tests (Phase 3)
+        env:
+          CANDOR_REAL_OS_TESTS: 1
+
+      - pwsh: |
+          cargo xtask budget --out "$(Build.ArtifactStagingDirectory)\budget"
+          exit $LASTEXITCODE
+        workingDirectory: Candor
+        displayName: cargo xtask budget
+
+      - task: PublishPipelineArtifact@1
+        displayName: Publish the budget report
+        condition: succeededOrFailed()
+        inputs:
+          targetPath: $(Build.ArtifactStagingDirectory)/budget
+          artifact: budget-report
+
+      - pwsh: |
+          # PLAN.md Phase 4: measured recovery numbers on the synthetic images (S1 and S2
+          # byte-exact, S5 unrecoverable, every condition as its ground truth expects).
+          New-Item -ItemType Directory -Force "$(Build.ArtifactStagingDirectory)\recovery" | Out-Null
+          cargo xtask recovery-metrics --out "$(Build.ArtifactStagingDirectory)\recovery"
+          exit $LASTEXITCODE
+        workingDirectory: Candor
+        displayName: cargo xtask recovery-metrics (synthetic images)
+
+      - task: PublishPipelineArtifact@1
+        displayName: Publish recovery-metrics.json
+        condition: succeededOrFailed()
+        inputs:
+          targetPath: $(Build.ArtifactStagingDirectory)/recovery
+          artifact: recovery-metrics
+
+  - job: deny
+    displayName: Windows - dependency policy (cargo deny)
+    pool:
+      vmImage: windows-latest
+    timeoutInMinutes: 30
+    variables:
+      CARGO_TOOLS: cargo-deny
+    steps:
+      - checkout: self
+        fetchDepth: 1
+
+      - task: Cache@2
+        displayName: Cache cargo home
+        inputs:
+          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          restoreKeys: |
+            cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml
+          path: $(Pipeline.Workspace)/cargo-home
+
+      - task: Cache@2
+        displayName: Cache build output
+        inputs:
+          key: 'target | "$(System.JobName)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          restoreKeys: |
+            target | "$(System.JobName)" | Candor/rust-toolchain.toml
+          path: $(Pipeline.Workspace)/target
+
+      - pwsh: |
+          $ErrorActionPreference = 'Stop'
+          $env:PATH = "$env:CARGO_HOME\bin;$env:PATH"
+          if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
+            Invoke-WebRequest https://win.rustup.rs/x86_64 -OutFile "$env:AGENT_TEMPDIRECTORY\rustup-init.exe"
+            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none
+          }
+          # Installs the channel and components named in Candor/rust-toolchain.toml.
+          rustup toolchain install
+          rustup show active-toolchain
+          foreach ($tool in $env:CARGO_TOOLS.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
+            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+              cargo install --locked $tool
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
+          Write-Host "##vso[task.prependpath]$env:CARGO_HOME\bin"
+        workingDirectory: Candor
+        displayName: Install the pinned Rust toolchain and cargo tools
+
+      - pwsh: |
+          cargo deny check
+          exit $LASTEXITCODE
+        workingDirectory: Candor
+        displayName: cargo deny check
+
+  # Phase 5: the GUI. The frontend gate (npm ci, type check, unit and component tests, build,
+  # the no-external-URL check of dist/, npm audit at high severity), then the GUI crate's
+  # clippy and tests against the built frontend (not the fallback page) and the offline
+  # cargo-tree check (no updater, no network client in candor-gui; no WebView in candor-core).
+  - job: gui
+    displayName: Windows - GUI (frontend gate, candor-gui tests, offline check)
+    pool:
+      vmImage: windows-latest
+    timeoutInMinutes: 60
+    variables:
+      CARGO_TOOLS: cargo-nextest
+    steps:
+      - checkout: self
+        fetchDepth: 1
+
+      - task: Cache@2
+        displayName: Cache cargo home
+        inputs:
+          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          restoreKeys: |
+            cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml
+          path: $(Pipeline.Workspace)/cargo-home
+
+      - task: Cache@2
+        displayName: Cache build output
+        inputs:
+          key: 'target | "$(System.JobName)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          restoreKeys: |
+            target | "$(System.JobName)" | Candor/rust-toolchain.toml
+          path: $(Pipeline.Workspace)/target
+
+      - task: NodeTool@0
+        displayName: Install Node.js 22 LTS
+        inputs:
+          versionSpec: '22.x'
+
+      - pwsh: |
+          $ErrorActionPreference = 'Stop'
+          $env:PATH = "$env:CARGO_HOME\bin;$env:PATH"
+          if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
+            Invoke-WebRequest https://win.rustup.rs/x86_64 -OutFile "$env:AGENT_TEMPDIRECTORY\rustup-init.exe"
+            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none
+          }
+          rustup toolchain install
+          rustup show active-toolchain
+          foreach ($tool in $env:CARGO_TOOLS.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
+            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+              cargo install --locked $tool
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
+          Write-Host "##vso[task.prependpath]$env:CARGO_HOME\bin"
+        workingDirectory: Candor
+        displayName: Install the pinned Rust toolchain and cargo tools
+
+      - pwsh: |
+          $ErrorActionPreference = 'Stop'
+          Push-Location crates/candor-gui/frontend
+          foreach ($script in @('ci', 'run typecheck', 'test', 'run build', 'run check:dist', 'audit --audit-level=high')) {
+            Invoke-Expression "npm $script"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          Pop-Location
+        workingDirectory: Candor
+        displayName: Frontend gate
+
+      - pwsh: |
+          cargo clippy -p candor-gui --all-targets --locked -- -D warnings
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo nextest run -p candor-gui --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo tree -p candor-gui -e normal --target x86_64-pc-windows-msvc -i tauri-plugin-updater
+          if ($LASTEXITCODE -eq 0) { Write-Error 'candor-gui links tauri-plugin-updater'; exit 1 }
+          exit 0
+        workingDirectory: Candor
+        displayName: candor-gui clippy, tests and the no-updater check
+
+      # The plan's gui job ends with an unsigned `tauri build` (PLAN.md "CI"): the same NSIS
+      # build the release job runs, with no signing configuration, so a broken bundle fails here.
+      - pwsh: |
+          Push-Location crates/candor-gui
+          node frontend/node_modules/@tauri-apps/cli/tauri.js build --bundles nsis -- --locked
+          $code = $LASTEXITCODE
+          Pop-Location
+          exit $code
+        workingDirectory: Candor
+        displayName: Unsigned tauri build (NSIS)
+
+  # Phase 5: the release. Builds the NSIS current-user installer, the portable zip with
+  # portable.marker, VERSIONINFO, SBOMs, the license report and SHA-256 hashes
+  # (cargo xtask release, docs/RELEASE.md). Signing runs only when the user's signing command
+  # is configured (CANDOR_SIGN_COMMAND, a secret variable); signtool verify /pa, the silent
+  # install and uninstall and the firewall start-up check (no network at start-up) belong to
+  # the release VM job, listed in PROGRESS.md.
+  - job: release
+    displayName: Windows - release artifacts (installer, portable zip, hashes, licenses, SBOM)
+    dependsOn: [lint, test, deny, gui]
+    condition: and(succeeded(), or(eq(variables['Build.Reason'], 'Manual'), startsWith(variables['Build.SourceBranch'], 'refs/tags/')))
+    pool:
+      vmImage: windows-latest
+    timeoutInMinutes: 90
+    variables:
+      CARGO_TOOLS: cargo-about cargo-cyclonedx
+    steps:
+      - checkout: self
+        fetchDepth: 1
+
+      - task: Cache@2
+        displayName: Cache cargo home
+        inputs:
+          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          restoreKeys: |
+            cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml
+          path: $(Pipeline.Workspace)/cargo-home
+
+      - task: Cache@2
+        displayName: Cache build output
+        inputs:
+          key: 'target | "$(System.JobName)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          restoreKeys: |
+            target | "$(System.JobName)" | Candor/rust-toolchain.toml
+          path: $(Pipeline.Workspace)/target
+
+      - task: NodeTool@0
+        displayName: Install Node.js 22 LTS
+        inputs:
+          versionSpec: '22.x'
+
+      - pwsh: |
+          $ErrorActionPreference = 'Stop'
+          $env:PATH = "$env:CARGO_HOME\bin;$env:PATH"
+          if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
+            Invoke-WebRequest https://win.rustup.rs/x86_64 -OutFile "$env:AGENT_TEMPDIRECTORY\rustup-init.exe"
+            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none
+          }
+          rustup toolchain install
+          rustup show active-toolchain
+          foreach ($tool in $env:CARGO_TOOLS.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
+            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+              cargo install --locked $tool
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
+          Write-Host "##vso[task.prependpath]$env:CARGO_HOME\bin"
+        workingDirectory: Candor
+        displayName: Install the pinned Rust toolchain and cargo tools
+
+      - pwsh: |
+          cargo xtask release --out "$(Build.ArtifactStagingDirectory)\candor-release"
+          exit $LASTEXITCODE
+        workingDirectory: Candor
+        displayName: cargo xtask release
+
+      - task: PublishPipelineArtifact@1
+        displayName: Publish the release artifacts
+        inputs:
+          targetPath: $(Build.ArtifactStagingDirectory)/candor-release
+          artifact: candor-release
+
+  - job: elevated
+    displayName: Windows - tests needing the agent's administrator token
+    condition: and(succeeded(), or(eq(variables['Build.Reason'], 'Schedule'), eq(variables['Build.SourceBranch'], 'refs/heads/main')))
+    pool:
+      vmImage: windows-latest
+    timeoutInMinutes: 50
+    variables:
+      CARGO_TOOLS: cargo-nextest
+      CANDOR_TEST_ROOT: $(Pipeline.Workspace)\candor-test-root
+    steps:
+      - checkout: self
+        fetchDepth: 1
+
+      - task: Cache@2
+        displayName: Cache cargo home
+        inputs:
+          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          restoreKeys: |
+            cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml
+          path: $(Pipeline.Workspace)/cargo-home
+
+      - task: Cache@2
+        displayName: Cache build output
+        inputs:
+          key: 'target | "$(System.JobName)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          restoreKeys: |
+            target | "$(System.JobName)" | Candor/rust-toolchain.toml
+          path: $(Pipeline.Workspace)/target
+
+      - pwsh: |
+          $ErrorActionPreference = 'Stop'
+          $env:PATH = "$env:CARGO_HOME\bin;$env:PATH"
+          if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
+            Invoke-WebRequest https://win.rustup.rs/x86_64 -OutFile "$env:AGENT_TEMPDIRECTORY\rustup-init.exe"
+            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none
+          }
+          # Installs the channel and components named in Candor/rust-toolchain.toml.
+          rustup toolchain install
+          rustup show active-toolchain
+          foreach ($tool in $env:CARGO_TOOLS.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
+            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+              cargo install --locked $tool
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
+          Write-Host "##vso[task.prependpath]$env:CARGO_HOME\bin"
+        workingDirectory: Candor
+        displayName: Install the pinned Rust toolchain and cargo tools
+
+      - pwsh: |
+          # Hosted agents run as administrator: the restore tests here also write back a
+          # foreign owner and exercise the elevated helper's session for real.
+          New-Item -ItemType Directory -Force $env:CANDOR_TEST_ROOT | Out-Null
+          cargo nextest run --locked -p candor-os-windows -p candor-elevated -p candor-core -E 'test(elevat) | test(owner) | test(restore) | test(pipe) | binary(p3_admin_readers)'
+          exit $LASTEXITCODE
+        workingDirectory: Candor
+        displayName: Elevated tests (with the Phase 3 boot-history and service readers)
+        env:
+          CANDOR_REAL_OS_TESTS: 1
+
+      - pwsh: |
+          # PLAN.md Phase 4 "elevated (VHDX creation, attach and scans)": build the Windows-made
+          # images on the agent (never on a developer PC), then run the admin-only recovery
+          # tests (raw volume, VHDX attach, Recycle Bin, shadow copies, MFT scan).
+          $images = "$(Agent.TempDirectory)\candor-images"
+          New-Item -ItemType Directory -Force $images | Out-Null
+          cargo xtask images --out $images --fs all
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo nextest run --locked -p candor-os-windows -p candor-elevated -p candor-core --run-ignored all -E 'binary(p4_raw_read) | binary(p4_mft_scan) | test(vm_)'
+          exit $LASTEXITCODE
+        workingDirectory: Candor
+        displayName: Recovery images and admin-only recovery tests (Phase 4)
+        env:
+          CANDOR_ELEVATED_IMAGES: 1
+          CANDOR_VM_TESTS: 1
+
+      - pwsh: |
+          New-Item -ItemType Directory -Force "$(Build.ArtifactStagingDirectory)\recovery" | Out-Null
+          cargo xtask recovery-metrics --out "$(Build.ArtifactStagingDirectory)\recovery"
+          exit $LASTEXITCODE
+        workingDirectory: Candor
+        displayName: Recovery metrics on the Windows-made images
+        env:
+          CANDOR_RECOVERY_IMAGES: $(Agent.TempDirectory)\candor-images
+
+      - task: PublishPipelineArtifact@1
+        displayName: Publish recovery-metrics.json (Windows-made images)
+        condition: succeededOrFailed()
+        inputs:
+          targetPath: $(Build.ArtifactStagingDirectory)/recovery
+          artifact: recovery-metrics-elevated
+
+  - job: vm
+    displayName: Windows VM (opt-in) - real DISM and Disk Cleanup runs
+    condition: eq(variables['RUN_VM_JOB'], 'true')
+    pool:
+      # A disposable VM per run: these tests change the machine (component store, Disk
+      # Cleanup handlers, the hibernation setting, files on a share).
+      vmImage: windows-latest
+    timeoutInMinutes: 50
+    variables:
+      CARGO_TOOLS: cargo-nextest
+      CANDOR_TEST_ROOT: $(Pipeline.Workspace)\candor-test-root
+      CANDOR_VM_TESTS: 1
+      CANDOR_VM_SHARE_DIR: \\localhost\candor-vm-share
+    steps:
+      - checkout: self
+        fetchDepth: 1
+
+      - task: Cache@2
+        displayName: Cache cargo home
+        inputs:
+          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          restoreKeys: |
+            cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml
+          path: $(Pipeline.Workspace)/cargo-home
+
+      - task: Cache@2
+        displayName: Cache build output
+        inputs:
+          key: 'target | "$(System.JobName)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          restoreKeys: |
+            target | "$(System.JobName)" | Candor/rust-toolchain.toml
+          path: $(Pipeline.Workspace)/target
+
+      - pwsh: |
+          $ErrorActionPreference = 'Stop'
+          $env:PATH = "$env:CARGO_HOME\bin;$env:PATH"
+          if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
+            Invoke-WebRequest https://win.rustup.rs/x86_64 -OutFile "$env:AGENT_TEMPDIRECTORY\rustup-init.exe"
+            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none
+          }
+          # Installs the channel and components named in Candor/rust-toolchain.toml.
+          rustup toolchain install
+          rustup show active-toolchain
+          foreach ($tool in $env:CARGO_TOOLS.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
+            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+              cargo install --locked $tool
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
+          Write-Host "##vso[task.prependpath]$env:CARGO_HOME\bin"
+        workingDirectory: Candor
+        displayName: Install the pinned Rust toolchain and cargo tools
+
+      - pwsh: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force $env:CANDOR_TEST_ROOT | Out-Null
+          $share = Join-Path $env:CANDOR_TEST_ROOT 'share'
+          New-Item -ItemType Directory -Force $share | Out-Null
+          New-SmbShare -Name candor-vm-share -Path $share -FullAccess $env:USERNAME | Out-Null
+        workingDirectory: Candor
+        displayName: Create the test share
+
+      - pwsh: |
+          # The #[ignore] opt-in tests: DeleteItem on a share deletes permanently, RecycleItem
+          # on a share fails and keeps the file, powercfg /hibernate needs admin.
+          cargo nextest run --locked -p candor-os-windows --run-ignored only -E 'test(vm) | test(powercfg)'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Real Windows mechanisms through the fixed catalogue: the DISM analysis (dry run),
+          # then the cleanup; the Disk Cleanup handlers under a test StateFlags profile.
+          dism /Online /Cleanup-Image /AnalyzeComponentStore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dism /Online /Cleanup-Image /StartComponentCleanup
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Write the test profile (StateFlags4277 = 2 selects a handler) before running it,
+          # and remove it afterwards so the VM image keeps no Candor profile.
+          $caches = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches'
+          $handlers = @('Temporary Files', 'Thumbnail Cache')
+          foreach ($handler in $handlers) {
+            New-ItemProperty -Path (Join-Path $caches $handler) -Name StateFlags4277 -PropertyType DWord -Value 2 -Force | Out-Null
+          }
+          $cleanup = Start-Process -FilePath cleanmgr.exe -ArgumentList '/sagerun:4277' -Wait -PassThru
+          foreach ($handler in $handlers) {
+            Remove-ItemProperty -Path (Join-Path $caches $handler) -Name StateFlags4277 -ErrorAction SilentlyContinue
+          }
+          exit $cleanup.ExitCode
+        workingDirectory: Candor
+        displayName: Opt-in VM tests and real DISM / Disk Cleanup runs
+
+  - job: fuzz
+    displayName: Linux - fuzz targets (time-boxed)
+    pool:
+      vmImage: ubuntu-latest
+    timeoutInMinutes: 60
+    steps:
+      - checkout: self
+        fetchDepth: 1
+
+      - task: Cache@2
+        displayName: Cache cargo home
+        inputs:
+          key: 'fuzz-cargo | "$(Agent.OS)" | Candor/fuzz/Cargo.toml'
+          restoreKeys: |
+            fuzz-cargo | "$(Agent.OS)"
+          path: $(Pipeline.Workspace)/cargo-home
+
+      - bash: |
+          set -euo pipefail
+          export PATH="$CARGO_HOME/bin:$PATH"
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          fi
+          rustup toolchain install nightly --profile minimal
+          command -v cargo-fuzz >/dev/null || cargo +nightly install --locked cargo-fuzz
+          echo "##vso[task.prependpath]$CARGO_HOME/bin"
+        workingDirectory: Candor
+        displayName: Install nightly and cargo-fuzz
+
+      - bash: |
+          set -euo pipefail
+          # Every target in fuzz/fuzz_targets: rule_loader (Phase 2) and the 13 Phase 4
+          # parser targets included.
+          for source in fuzz/fuzz_targets/*.rs; do
+            target="$(basename "$source" .rs)"
+            # Each run starts from a copy, so the committed corpus is never changed.
+            work="$AGENT_TEMPDIRECTORY/corpus/$target"
+            mkdir -p "$work"
+            if [ -d "fuzz/corpus/$target" ]; then cp -R "fuzz/corpus/$target/." "$work/"; fi
+            echo "fuzzing $target for $FUZZ_SECONDS s"
+            cargo +nightly fuzz run "$target" "$work" -- -max_total_time="$FUZZ_SECONDS"
+          done
+        workingDirectory: Candor
+        displayName: Run every fuzz target
+
+      - task: PublishPipelineArtifact@1
+        displayName: Publish fuzz crashes
+        condition: failed()
+        inputs:
+          targetPath: Candor/fuzz/artifacts
+          artifact: fuzz-artifacts

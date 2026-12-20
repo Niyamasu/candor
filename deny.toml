@@ -1,0 +1,74 @@
+# cargo-deny policy (PLAN.md "Quality gates and dependency policy" and "Privacy guarantees").
+
+[graph]
+all-features = true
+# 2026-12-20 (Phase 5): Candor ships only for Windows x64. Tauri pulls reqwest, hyper, mio and
+# socket2 only on other targets (Linux, macOS, mobile); this keeps them out of the checked graph
+# while every ban still applies to what the Windows build links.
+targets = ["x86_64-pc-windows-msvc"]
+
+[advisories]
+# Vulnerabilities are always errors. Unmaintained, unsound and yanked crates are denied too.
+# Each ignore needs a dated reason: { id = "RUSTSEC-YYYY-NNNN", reason = "YYYY-MM-DD: why" }.
+unmaintained = "all"
+unsound = "all"
+yanked = "deny"
+ignore = []
+
+[licenses]
+# Unlisted licenses are denied. GPL-family and custom licenses are never added here; a
+# per-crate exception needs the user's decision.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "MPL-2.0",
+]
+confidence-threshold = 0.93
+# Exceptions per crate only (PLAN.md "Quality gates"), each with its reason and date.
+exceptions = [
+    # 2026-12-19: MIT No Attribution (OSI approved, more permissive than MIT); reached only
+    # through jsonschema -> referencing -> fluent-uri, the rule-file schema validator.
+    { crate = "borrow-or-share", allow = ["MIT-0"] },
+]
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+highlight = "all"
+# Rule 9: no workspace crate opens sockets or shows web content. These crates are denied in
+# the whole graph; a later phase may admit one only through `wrappers` naming its one parent.
+deny = [
+    { crate = "reqwest", reason = "network client: Candor never uses the network (rule 9)" },
+    { crate = "hyper", reason = "network stack: Candor never uses the network (rule 9)" },
+    { crate = "h2", reason = "network protocol: Candor never uses the network (rule 9)" },
+    { crate = "ureq", reason = "network client: Candor never uses the network (rule 9)" },
+    { crate = "curl", reason = "network client: Candor never uses the network (rule 9)" },
+    { crate = "curl-sys", reason = "network client: Candor never uses the network (rule 9)" },
+    { crate = "isahc", reason = "network client: Candor never uses the network (rule 9)" },
+    { crate = "attohttpc", reason = "network client: Candor never uses the network (rule 9)" },
+    { crate = "mio", reason = "socket event loop: Candor never uses the network (rule 9)" },
+    { crate = "socket2", reason = "sockets: Candor never uses the network (rule 9)" },
+    { crate = "tungstenite", reason = "websockets: Candor never uses the network (rule 9)" },
+    # 2026-12-20 (Phase 5): the GUI's WebView, admitted only through the Tauri crates that wrap
+    # it; candor-gui shows local content only (strict CSP, no remote host, no updater).
+    { crate = "wry", wrappers = ["tauri-runtime-wry"], reason = "webview: only inside the Tauri runtime of candor-gui (Phase 5)" },
+    { crate = "webview2-com", wrappers = ["tauri", "tauri-runtime", "tauri-runtime-wry", "wry"], reason = "WebView2 bindings: only inside Tauri and wry for candor-gui (Phase 5)" },
+]
+skip = []
+skip-tree = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

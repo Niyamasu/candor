@@ -1,0 +1,5 @@
+[build]
+target-dir = "D:/Rust/target/candor"
+
+[alias]
+xtask = "run -p xtask --"

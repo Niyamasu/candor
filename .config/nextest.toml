@@ -1,0 +1,31 @@
+# cargo-nextest configuration (read by `cargo xtask ci`).
+#
+# The tests that measure other processes (commit, CPU and written bytes of helper children) and
+# the self-cost tests compare OS counters against known work. They pass alone but are sensitive
+# to a machine saturated by the rest of the suite, so each group runs one test at a time while
+# the remaining tests still run in parallel.
+
+[test-groups]
+child-processes = { max-threads = 1 }
+self-cost = { max-threads = 1 }
+quarantine-kill = { max-threads = 1 }
+pipes = { max-threads = 1 }
+
+[[profile.default.overrides]]
+filter = 'package(candor-os-windows) & binary(resources_children)'
+test-group = 'child-processes'
+
+[[profile.default.overrides]]
+filter = 'package(candor-os-windows) & test(self_cost::)'
+test-group = 'self-cost'
+
+# Phase 2: the quarantine kill tests re-run their own test binary as a child that aborts at a
+# journal step, and the pipe tests create named pipes and helper children; each runs alone so
+# timing-sensitive child processes never compete with each other.
+[[profile.default.overrides]]
+filter = 'package(candor-core) & binary(quarantine_kill)'
+test-group = 'quarantine-kill'
+
+[[profile.default.overrides]]
+filter = '(package(candor-os-windows) & binary(elevation_pipe)) | (package(candor-elevated) & binary(elevated_session))'
+test-group = 'pipes'
