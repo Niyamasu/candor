@@ -1,0 +1,31 @@
+schema = 1
+ruleset = { id = "x", version = "1.0" }
+
+[[rule]]
+id = "bad"
+version = "1"
+title = "Display text"
+description = "rules-x"
+benefit = "rules-y"
+risk = "advanced"
+os = ["windows"]
+
+[rule.detect]
+roots = ["{known:Windows}\\..\\x"]
+kind = "files"
+include = ["a["]
+follow_reparse_points = true
+
+[rule.preconditions]
+skip_cloud_placeholders = false
+
+[rule.action]
+kind = "quarantine"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "none"
+
+[[rule.references]]
+url = "http://x"
+note = "n"

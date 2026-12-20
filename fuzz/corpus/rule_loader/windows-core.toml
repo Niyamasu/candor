@@ -1,0 +1,1137 @@
+# Candor core cleanup rules for Windows (schema 1). Display text lives in i18n/en-US/rules.ftl;
+# the fields below name its message ids. See rules/CHANGELOG.md for versions.
+
+schema = 1
+ruleset = { id = "candor.windows.core", version = "1.0.0" }
+
+[[rule]]
+id = "win.user-temp"
+version = "1.0.0"
+title = "rules-win-user-temp-title"
+description = "rules-win-user-temp-description"
+benefit = "rules-win-user-temp-benefit"
+risk = "safe"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{env:TEMP}"]
+kind = "files"
+include = ["**/*"]
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+older_than_days = 7
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "quarantine"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows-server/administration/windows-commands/cleanmgr"
+note = "Disk Cleanup says temporary files not modified within the last week can be deleted safely"
+
+[[rule]]
+id = "win.crash-dumps"
+version = "1.0.0"
+title = "rules-win-crash-dumps-title"
+description = "rules-win-crash-dumps-description"
+benefit = "rules-win-crash-dumps-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:LocalAppData}\\CrashDumps"]
+kind = "files"
+include = ["**/*.dmp"]
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "quarantine"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows/win32/wer/collecting-user-mode-dumps"
+note = "The default LocalDumps folder is %LOCALAPPDATA%\\CrashDumps"
+
+[[rule]]
+id = "browser.chrome.cache"
+version = "1.0.0"
+title = "rules-browser-chrome-cache-title"
+description = "rules-browser-chrome-cache-description"
+benefit = "rules-browser-chrome-cache-benefit"
+risk = "safe"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:LocalAppData}\\Google\\Chrome\\User Data"]
+kind = "files"
+include = ["*/Cache/Cache_Data/**", "*/Code Cache/**", "*/GPUCache/**", "ShaderCache/**", "GrShaderCache/**"]
+follow_reparse_points = false
+
+[rule.preconditions]
+processes_not_running = ["chrome.exe"]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "quarantine"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://chromium.googlesource.com/chromium/src/+/HEAD/docs/user_data_dir.md"
+note = "The Chrome user data directory on Windows is %LOCALAPPDATA%\\Google\\Chrome\\User Data"
+
+[[rule.references]]
+url = "https://github.com/bleachbit/bleachbit/blob/master/cleaners/google_chrome.xml"
+note = "Cache folder names inside a Chromium profile"
+
+[[rule]]
+id = "browser.edge.cache"
+version = "1.0.0"
+title = "rules-browser-edge-cache-title"
+description = "rules-browser-edge-cache-description"
+benefit = "rules-browser-edge-cache-benefit"
+risk = "safe"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:LocalAppData}\\Microsoft\\Edge\\User Data"]
+kind = "files"
+include = ["*/Cache/Cache_Data/**", "*/Code Cache/**", "*/GPUCache/**", "ShaderCache/**", "GrShaderCache/**"]
+follow_reparse_points = false
+
+[rule.preconditions]
+processes_not_running = ["msedge.exe"]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "quarantine"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/deployedge/microsoft-edge-browser-policies/diskcachedir"
+note = "The DiskCacheDir policy can move the Edge cache; read it before planning"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/deployedge/microsoft-edge-browser-policies/userdatadir"
+note = "The UserDataDir policy can move the Edge user data folder"
+
+[[rule.references]]
+url = "https://github.com/bleachbit/bleachbit/blob/master/cleaners/google_chrome.xml"
+note = "Cache folder names inside a Chromium profile"
+
+[[rule]]
+id = "browser.firefox.cache"
+version = "1.0.0"
+title = "rules-browser-firefox-cache-title"
+description = "rules-browser-firefox-cache-description"
+benefit = "rules-browser-firefox-cache-benefit"
+risk = "safe"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:LocalAppData}\\Mozilla\\Firefox\\Profiles"]
+kind = "files"
+include = ["*/cache2/**"]
+follow_reparse_points = false
+
+[rule.preconditions]
+processes_not_running = ["firefox.exe"]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "quarantine"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://github.com/bleachbit/bleachbit/blob/master/cleaners/firefox.xml"
+note = "The Firefox disk cache lives in the profile's cache2 folder"
+
+[[rule]]
+id = "downloads.old"
+version = "1.0.0"
+title = "rules-downloads-old-title"
+description = "rules-downloads-old-description"
+benefit = "rules-downloads-old-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:Downloads}"]
+kind = "files"
+include = ["**/*"]
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+older_than_days = 90
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "recycle"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows/win32/api/shlobj_core/nf-shlobj_core-shgetknownfolderpath"
+note = "The Downloads folder comes from SHGetKnownFolderPath(FOLDERID_Downloads)"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows/configuration/storage/storage-sense"
+note = "Storage Sense also cleans Downloads after a number of days"
+
+[[rule]]
+id = "dev.build-folders.dotnet"
+version = "1.0.0"
+title = "rules-dev-build-folders-dotnet-title"
+description = "rules-dev-build-folders-dotnet-description"
+benefit = "rules-dev-build-folders-dotnet-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:Profile}"]
+kind = "project-artifact"
+include = ["**/bin", "**/obj"]
+exclude = ["AppData/**", "**/node_modules/**/node_modules"]
+markers = ["*.csproj"]
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "quarantine"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://github.com/tbillington/kondo/blob/master/kondo-lib/src/lib.rs"
+note = "Build folders are found by project markers"
+
+[[rule]]
+id = "dev.build-folders.node"
+version = "1.0.0"
+title = "rules-dev-build-folders-node-title"
+description = "rules-dev-build-folders-node-description"
+benefit = "rules-dev-build-folders-node-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:Profile}"]
+kind = "project-artifact"
+include = ["**/node_modules"]
+exclude = ["AppData/**", "**/node_modules/**/node_modules"]
+markers = ["package.json"]
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "quarantine"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://github.com/tbillington/kondo/blob/master/kondo-lib/src/lib.rs"
+note = "Build folders are found by project markers"
+
+[[rule.references]]
+url = "https://github.com/voidcosmos/npkill"
+note = "Some installed applications need their node_modules folder"
+
+[[rule]]
+id = "dev.build-folders.target"
+version = "1.0.0"
+title = "rules-dev-build-folders-target-title"
+description = "rules-dev-build-folders-target-description"
+benefit = "rules-dev-build-folders-target-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:Profile}"]
+kind = "project-artifact"
+include = ["**/target"]
+exclude = ["AppData/**", "**/node_modules/**/node_modules"]
+markers = ["Cargo.toml", "pom.xml"]
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "quarantine"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://github.com/tbillington/kondo/blob/master/kondo-lib/src/lib.rs"
+note = "Build folders are found by project markers"
+
+[[rule]]
+id = "dev.build-folders.gradle"
+version = "1.0.0"
+title = "rules-dev-build-folders-gradle-title"
+description = "rules-dev-build-folders-gradle-description"
+benefit = "rules-dev-build-folders-gradle-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:Profile}"]
+kind = "project-artifact"
+include = ["**/build"]
+exclude = ["AppData/**", "**/node_modules/**/node_modules"]
+markers = ["build.gradle", "build.gradle.kts"]
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "quarantine"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://github.com/tbillington/kondo/blob/master/kondo-lib/src/lib.rs"
+note = "Build folders are found by project markers"
+
+[[rule]]
+id = "win.recycle-bin"
+version = "1.0.0"
+title = "rules-win-recycle-bin-title"
+description = "rules-win-recycle-bin-description"
+benefit = "rules-win-recycle-bin-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+kind = "none"
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "report-only"
+
+[rule.measure]
+expected = "unknown"
+verify = "none"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows/win32/api/shellapi/nf-shellapi-shqueryrecyclebinw"
+note = "SHQueryRecycleBinW gives the size and item count per drive"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows/win32/api/shellapi/nf-shellapi-shemptyrecyclebinw"
+note = "SHEmptyRecycleBinW empties it for a drive root"
+
+[[rule]]
+id = "win.installer-cache"
+version = "1.0.0"
+title = "rules-win-installer-cache-title"
+description = "rules-win-installer-cache-description"
+benefit = "rules-win-installer-cache-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:Windows}\\Installer"]
+kind = "files"
+include = ["**/*"]
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "report-only"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "none"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/troubleshoot/windows-client/deployment/missing-windows-installer-cache"
+note = "The Installer cache should not be deleted; missing files can force an OS rebuild"
+
+[[rule.references]]
+url = "https://devblogs.microsoft.com/setup/the-patch-cache-and-freeing-space/"
+note = "Removing a product's baseline cache may later need the install media"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows/win32/msi/maxpatchcachesize"
+note = "MaxPatchCacheSize is the supported limit (default 10 percent)"
+
+[[rule]]
+id = "win.page-file"
+version = "1.0.0"
+title = "rules-win-page-file-title"
+description = "rules-win-page-file-description"
+benefit = "rules-win-page-file-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+kind = "none"
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "report-only"
+
+[rule.measure]
+expected = "unknown"
+verify = "none"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/troubleshoot/windows-client/performance/introduction-to-the-page-file"
+note = "The page file backs crash dumps and the commit limit"
+
+[[rule]]
+id = "dev.nuget-cache"
+version = "1.0.0"
+title = "rules-dev-nuget-cache-title"
+description = "rules-dev-nuget-cache-description"
+benefit = "rules-dev-nuget-cache-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:Profile}\\.nuget\\packages"]
+kind = "files"
+include = ["**/*"]
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "report-only"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "none"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/dotnet/core/tools/dotnet-nuget-locals"
+note = "dotnet nuget locals all --list shows the caches and --clear clears them"
+
+[[rule]]
+id = "dev.npm-cache"
+version = "1.0.0"
+title = "rules-dev-npm-cache-title"
+description = "rules-dev-npm-cache-description"
+benefit = "rules-dev-npm-cache-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:LocalAppData}\\npm-cache"]
+kind = "files"
+include = ["**/*"]
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "report-only"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "none"
+
+[[rule.references]]
+url = "https://docs.npmjs.com/cli/v11/commands/npm-cache"
+note = "npm cache verify checks the cache; npm cache clean requires --force"
+
+[[rule]]
+id = "dev.pip-cache"
+version = "1.0.0"
+title = "rules-dev-pip-cache-title"
+description = "rules-dev-pip-cache-description"
+benefit = "rules-dev-pip-cache-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:LocalAppData}\\pip\\Cache"]
+kind = "files"
+include = ["**/*"]
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "report-only"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "none"
+
+[[rule.references]]
+url = "https://pip.pypa.io/en/stable/cli/pip_cache/"
+note = "pip cache info shows the cache and pip cache purge empties it"
+
+[[rule]]
+id = "dev.dart-pub-cache"
+version = "1.0.0"
+title = "rules-dev-dart-pub-cache-title"
+description = "rules-dev-dart-pub-cache-description"
+benefit = "rules-dev-dart-pub-cache-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:LocalAppData}\\Pub\\Cache"]
+kind = "files"
+include = ["**/*"]
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "report-only"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "none"
+
+[[rule.references]]
+url = "https://dart.dev/tools/pub/cmd/pub-cache"
+note = "dart pub cache clean (Dart 2.14 and later) empties the cache"
+
+[[rule]]
+id = "dev.docker"
+version = "1.0.0"
+title = "rules-dev-docker-title"
+description = "rules-dev-docker-description"
+benefit = "rules-dev-docker-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+kind = "none"
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "report-only"
+
+[rule.measure]
+expected = "unknown"
+verify = "none"
+
+[[rule.references]]
+url = "https://docs.docker.com/reference/cli/docker/system/df/"
+note = "docker system df shows reclaimable space"
+
+[[rule.references]]
+url = "https://docs.docker.com/reference/cli/docker/system/prune/"
+note = "docker system prune removes stopped containers, unused networks, dangling images and build cache"
+
+[[rule]]
+id = "dev.android-sdk"
+version = "1.0.0"
+title = "rules-dev-android-sdk-title"
+description = "rules-dev-android-sdk-description"
+benefit = "rules-dev-android-sdk-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:LocalAppData}\\Android\\Sdk"]
+kind = "files"
+include = ["**/*"]
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "report-only"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "none"
+
+[[rule.references]]
+url = "https://developer.android.com/tools/sdkmanager"
+note = "sdkmanager --uninstall removes a package"
+
+[[rule.references]]
+url = "https://developer.android.com/tools/avdmanager"
+note = "avdmanager delete avd removes a virtual device"
+
+[[rule]]
+id = "dev.maven-repository"
+version = "1.0.0"
+title = "rules-dev-maven-repository-title"
+description = "rules-dev-maven-repository-description"
+benefit = "rules-dev-maven-repository-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:Profile}\\.m2\\repository"]
+kind = "files"
+include = ["**/*"]
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "report-only"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "none"
+
+[[rule.references]]
+url = "https://maven.apache.org/plugins/maven-dependency-plugin/purge-local-repository-mojo.html"
+note = "purge-local-repository works per project and re-resolves by default"
+
+[[rule]]
+id = "dev.gradle-caches"
+version = "1.0.0"
+title = "rules-dev-gradle-caches-title"
+description = "rules-dev-gradle-caches-description"
+benefit = "rules-dev-gradle-caches-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:Profile}\\.gradle\\caches"]
+kind = "files"
+include = ["**/*"]
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "report-only"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "none"
+
+[[rule.references]]
+url = "https://docs.gradle.org/current/userguide/directory_layout.html"
+note = "Gradle cleans its caches automatically when the daemon stops"
+
+[[rule]]
+id = "dev.cargo-cache"
+version = "1.0.0"
+title = "rules-dev-cargo-cache-title"
+description = "rules-dev-cargo-cache-description"
+benefit = "rules-dev-cargo-cache-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:Profile}\\.cargo\\registry"]
+kind = "files"
+include = ["**/*"]
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "report-only"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "none"
+
+[[rule.references]]
+url = "https://blog.rust-lang.org/2025/06/26/Rust-1.88.0/"
+note = "Cargo 1.88 cleans downloads unused for 3 months and local files after 1 month"
+
+[[rule]]
+id = "win.component-store"
+version = "1.0.0"
+title = "rules-win-component-store-title"
+description = "rules-win-component-store-description"
+benefit = "rules-win-component-store-benefit"
+risk = "advanced"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+kind = "none"
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "os-command"
+program = "dism"
+args = ["/Online", "/Cleanup-Image", "/StartComponentCleanup"]
+dry_run_args = ["/Online", "/Cleanup-Image", "/AnalyzeComponentStore"]
+needs_admin = true
+
+[rule.measure]
+expected = "command-output"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows-hardware/manufacture/desktop/determine-the-actual-size-of-the-winsxs-folder"
+note = "DISM /AnalyzeComponentStore reports the actual size and whether cleanup is recommended"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows-hardware/manufacture/desktop/clean-up-the-winsxs-folder"
+note = "Deleting WinSxS files directly may severely damage the system; use /StartComponentCleanup"
+
+[[rule]]
+id = "win.delivery-optimization"
+version = "1.0.0"
+title = "rules-win-delivery-optimization-title"
+description = "rules-win-delivery-optimization-description"
+benefit = "rules-win-delivery-optimization-benefit"
+risk = "advanced"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+kind = "none"
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "os-command"
+program = "windows-powershell"
+args = ["-NoProfile", "-NonInteractive", "-Command", "Delete-DeliveryOptimizationCache -Force"]
+dry_run_args = []
+needs_admin = true
+
+[rule.measure]
+expected = "unknown"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/powershell/module/deliveryoptimization/delete-deliveryoptimizationcache"
+note = "Deletion can't be undone; run the cmdlet from an elevated PowerShell session"
+
+[[rule]]
+id = "win.hibernation"
+version = "1.0.0"
+title = "rules-win-hibernation-title"
+description = "rules-win-hibernation-description"
+benefit = "rules-win-hibernation-benefit"
+risk = "advanced"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+kind = "none"
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "os-command"
+program = "powercfg"
+args = ["/hibernate", "off"]
+dry_run_args = ["/a"]
+needs_admin = true
+
+[rule.measure]
+expected = "unknown"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows-hardware/design/device-experiences/powercfg-command-line-options"
+note = "powercfg /hibernate off disables hibernation; a reduced file only supports hiberboot"
+
+[[rule]]
+id = "win.shadow-storage"
+version = "1.0.0"
+title = "rules-win-shadow-storage-title"
+description = "rules-win-shadow-storage-description"
+benefit = "rules-win-shadow-storage-benefit"
+risk = "advanced"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+kind = "none"
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "os-command"
+program = "vssadmin"
+args = ["resize", "shadowstorage", "/For=C:", "/On=C:", "/MaxSize=10%"]
+dry_run_args = ["list", "shadowstorage"]
+needs_admin = true
+
+[rule.measure]
+expected = "unknown"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows-server/administration/windows-commands/vssadmin-resize-shadowstorage"
+note = "Resizing the storage association may cause shadow copies to disappear"
+
+[[rule]]
+id = "win.cleanmgr.update-cleanup"
+version = "1.0.0"
+title = "rules-win-cleanmgr-update-cleanup-title"
+description = "rules-win-cleanmgr-update-cleanup-description"
+benefit = "rules-win-cleanmgr-update-cleanup-benefit"
+risk = "advanced"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+kind = "none"
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "os-command"
+program = "cleanmgr"
+args = ["/sagerun:4277"]
+dry_run_args = []
+needs_admin = true
+
+[rule.measure]
+expected = "unknown"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows-server/administration/windows-commands/cleanmgr"
+note = "Disk Cleanup runs registered handlers; /sageset:n saves a selection and /sagerun:n runs it"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows/win32/lwef/disk-cleanup"
+note = "Handlers under HKLM Explorer VolumeCaches implement IEmptyVolumeCache (GetSpaceUsed, Purge)"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/troubleshoot/windows-client/installing-updates-features-roles/additional-resources-for-windows-update"
+note = "SoftwareDistribution\\Download is only reset as troubleshooting after stopping wuauserv and bits; Candor uses the handler"
+
+[[rule]]
+id = "win.cleanmgr.delivery-optimization-files"
+version = "1.0.0"
+title = "rules-win-cleanmgr-delivery-optimization-files-title"
+description = "rules-win-cleanmgr-delivery-optimization-files-description"
+benefit = "rules-win-cleanmgr-delivery-optimization-files-benefit"
+risk = "advanced"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+kind = "none"
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "os-command"
+program = "cleanmgr"
+args = ["/sagerun:4277"]
+dry_run_args = []
+needs_admin = true
+
+[rule.measure]
+expected = "unknown"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows-server/administration/windows-commands/cleanmgr"
+note = "Disk Cleanup runs registered handlers; /sageset:n saves a selection and /sagerun:n runs it"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows/win32/lwef/disk-cleanup"
+note = "Handlers under HKLM Explorer VolumeCaches implement IEmptyVolumeCache (GetSpaceUsed, Purge)"
+
+[[rule]]
+id = "win.cleanmgr.thumbnail-cache"
+version = "1.0.0"
+title = "rules-win-cleanmgr-thumbnail-cache-title"
+description = "rules-win-cleanmgr-thumbnail-cache-description"
+benefit = "rules-win-cleanmgr-thumbnail-cache-benefit"
+risk = "advanced"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+kind = "none"
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "os-command"
+program = "cleanmgr"
+args = ["/sagerun:4277"]
+dry_run_args = []
+needs_admin = true
+
+[rule.measure]
+expected = "unknown"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows-server/administration/windows-commands/cleanmgr"
+note = "Disk Cleanup runs registered handlers; /sageset:n saves a selection and /sagerun:n runs it"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows/win32/lwef/disk-cleanup"
+note = "Handlers under HKLM Explorer VolumeCaches implement IEmptyVolumeCache (GetSpaceUsed, Purge)"
+
+[[rule.references]]
+url = "https://support.microsoft.com/windows/disk-cleanup-in-windows-8a96ff42-5751-39ad-23d6-434b4d5b9a68"
+note = "The Thumbnail Cache handler is selected by default in Disk Cleanup"
+
+[[rule]]
+id = "win.cleanmgr.windows-error-reporting"
+version = "1.0.0"
+title = "rules-win-cleanmgr-windows-error-reporting-title"
+description = "rules-win-cleanmgr-windows-error-reporting-description"
+benefit = "rules-win-cleanmgr-windows-error-reporting-benefit"
+risk = "advanced"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+kind = "none"
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "os-command"
+program = "cleanmgr"
+args = ["/sagerun:4277"]
+dry_run_args = []
+needs_admin = true
+
+[rule.measure]
+expected = "unknown"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows-server/administration/windows-commands/cleanmgr"
+note = "Disk Cleanup runs registered handlers; /sageset:n saves a selection and /sagerun:n runs it"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows/win32/lwef/disk-cleanup"
+note = "Handlers under HKLM Explorer VolumeCaches implement IEmptyVolumeCache (GetSpaceUsed, Purge)"
+
+[[rule]]
+id = "win.cleanmgr.system-error-dumps"
+version = "1.0.0"
+title = "rules-win-cleanmgr-system-error-dumps-title"
+description = "rules-win-cleanmgr-system-error-dumps-description"
+benefit = "rules-win-cleanmgr-system-error-dumps-benefit"
+risk = "advanced"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+kind = "none"
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "os-command"
+program = "cleanmgr"
+args = ["/sagerun:4277"]
+dry_run_args = []
+needs_admin = true
+
+[rule.measure]
+expected = "unknown"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows-server/administration/windows-commands/cleanmgr"
+note = "Disk Cleanup runs registered handlers; /sageset:n saves a selection and /sagerun:n runs it"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows/win32/lwef/disk-cleanup"
+note = "Handlers under HKLM Explorer VolumeCaches implement IEmptyVolumeCache (GetSpaceUsed, Purge)"
+
+[[rule]]
+id = "win.cleanmgr.previous-installations"
+version = "1.0.0"
+title = "rules-win-cleanmgr-previous-installations-title"
+description = "rules-win-cleanmgr-previous-installations-description"
+benefit = "rules-win-cleanmgr-previous-installations-benefit"
+risk = "advanced"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+kind = "none"
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "os-command"
+program = "cleanmgr"
+args = ["/sagerun:4277"]
+dry_run_args = []
+needs_admin = true
+
+[rule.measure]
+expected = "unknown"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows-server/administration/windows-commands/cleanmgr"
+note = "Disk Cleanup runs registered handlers; /sageset:n saves a selection and /sagerun:n runs it"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows/win32/lwef/disk-cleanup"
+note = "Handlers under HKLM Explorer VolumeCaches implement IEmptyVolumeCache (GetSpaceUsed, Purge)"
+
+[[rule]]
+id = "win.cleanmgr.d3d-shader-cache"
+version = "1.0.0"
+title = "rules-win-cleanmgr-d3d-shader-cache-title"
+description = "rules-win-cleanmgr-d3d-shader-cache-description"
+benefit = "rules-win-cleanmgr-d3d-shader-cache-benefit"
+risk = "advanced"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+kind = "none"
+follow_reparse_points = false
+
+[rule.preconditions]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "os-command"
+program = "cleanmgr"
+args = ["/sagerun:4277"]
+dry_run_args = []
+needs_admin = true
+
+[rule.measure]
+expected = "unknown"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows-server/administration/windows-commands/cleanmgr"
+note = "Disk Cleanup runs registered handlers; /sageset:n saves a selection and /sagerun:n runs it"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/windows/win32/lwef/disk-cleanup"
+note = "Handlers under HKLM Explorer VolumeCaches implement IEmptyVolumeCache (GetSpaceUsed, Purge)"

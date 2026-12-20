@@ -1,0 +1,195 @@
+[package]
+name = "candor-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+candor-core = { path = "../crates/candor-core" }
+candor-fs-parsers = { path = "../crates/candor-fs-parsers" }
+candor-rules = { path = "../crates/candor-rules" }
+
+# Fuzz targets are added below by the builders, one [[bin]] entry per file in fuzz_targets/:
+# [[bin]]
+# name = "<target>"
+# path = "fuzz_targets/<target>.rs"
+# test = false
+# doc = false
+# bench = false
+
+[[bin]]
+name = "lnk"
+path = "fuzz_targets/lnk.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "gpu_instance"
+path = "fuzz_targets/gpu_instance.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rule_loader"
+path = "fuzz_targets/rule_loader.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "startup_approved"
+path = "fuzz_targets/startup_approved.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nvme_health_log"
+path = "fuzz_targets/nvme_health_log.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ata_smart"
+path = "fuzz_targets/ata_smart.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "userassist"
+path = "fuzz_targets/userassist.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "browser_extensions"
+path = "fuzz_targets/browser_extensions.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "battery_information"
+path = "fuzz_targets/battery_information.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "command_line"
+path = "fuzz_targets/command_line.rs"
+test = false
+doc = false
+bench = false
+
+# Kept out of the main workspace: cargo-fuzz needs nightly and runs on Linux only.
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "ntfs_boot_sector"
+path = "fuzz_targets/ntfs_boot_sector.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ntfs_file_record"
+path = "fuzz_targets/ntfs_file_record.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ntfs_runlist"
+path = "fuzz_targets/ntfs_runlist.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "exfat_boot_sector"
+path = "fuzz_targets/exfat_boot_sector.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "exfat_entry_set"
+path = "fuzz_targets/exfat_entry_set.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fat_boot_sector"
+path = "fuzz_targets/fat_boot_sector.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fat_dir_entry"
+path = "fuzz_targets/fat_dir_entry.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "recycle_info"
+path = "fuzz_targets/recycle_info.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "carve_jpeg"
+path = "fuzz_targets/carve_jpeg.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "carve_png"
+path = "fuzz_targets/carve_png.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "carve_zip"
+path = "fuzz_targets/carve_zip.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "carve_pdf"
+path = "fuzz_targets/carve_pdf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "carve_mp4"
+path = "fuzz_targets/carve_mp4.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "config_toml"
+path = "fuzz_targets/config_toml.rs"
+test = false
+doc = false
+bench = false

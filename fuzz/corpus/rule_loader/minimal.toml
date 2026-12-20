@@ -1,0 +1,2 @@
+schema = 1
+ruleset = { id = "candor.seed", version = "1.0.0" }

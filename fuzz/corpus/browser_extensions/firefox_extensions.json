@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 36,
+  "addons": [
+    {
+      "id": "uBlock0@raymondhill.net",
+      "version": "1.60.0",
+      "type": "extension",
+      "active": true,
+      "location": "app-profile",
+      "path": "C:\\Users\\Test\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\x.default\\extensions\\uBlock0@raymondhill.net.xpi",
+      "defaultLocale": { "name": "uBlock Origin", "creator": "Raymond Hill" }
+    },
+    {
+      "id": "formautofill@mozilla.org",
+      "version": "1.0.1",
+      "type": "extension",
+      "active": false,
+      "location": "app-system-defaults",
+      "defaultLocale": { "name": "Form Autofill" }
+    },
+    { "version": "9", "active": true }
+  ]
+}
