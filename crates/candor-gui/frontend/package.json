@@ -1,0 +1,33 @@
+{
+  "name": "candor-gui-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Candor's graphical interface (Vue 3 + TypeScript), shown by candor-gui inside Tauri 2. Offline only.",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run",
+    "check:dist": "node scripts/check-dist.mjs",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tanstack/vue-virtual": "3.14.4",
+    "@tauri-apps/api": "2.13.0",
+    "vue": "3.5.48"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
+    "@vitejs/plugin-vue": "6.1.2",
+    "@vue/test-utils": "2.6.0",
+    "jsdom": "29.1.1",
+    "typescript": "6.0.3",
+    "vite": "8.4.4",
+    "vitest": "5.1.2",
+    "vue-tsc": "3.4.3"
+  }
+}

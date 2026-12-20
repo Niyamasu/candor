@@ -1,0 +1,25 @@
+{
+  "identifier": "main",
+  "description": "The only window of Candor: its own app commands and nothing else (no core plugins, no remote URLs).",
+  "local": true,
+  "windows": ["main"],
+  "permissions": [
+    "allow-ui-text",
+    "allow-app-info",
+    "allow-scan-start",
+    "allow-tree-page",
+    "allow-plan-build",
+    "allow-plan-execute",
+    "allow-undo-list",
+    "allow-undo-restore",
+    "allow-recover-list",
+    "allow-recover-files",
+    "allow-report-html",
+    "allow-type-trends",
+    "allow-schedule-get",
+    "allow-schedule-set",
+    "allow-privacy-items",
+    "allow-privacy-open-page",
+    "allow-privacy-plan"
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "productName": "Candor",
+  "mainBinaryName": "candor-gui",
+  "identifier": "local.candor.gui",
+  "build": {
+    "frontendDist": "frontend/dist",
+    "beforeBuildCommand": {
+      "script": "npm run build",
+      "cwd": "frontend"
+    }
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "title": "Candor",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 800,
+        "minHeight": 560
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'",
+      "freezePrototype": true,
+      "capabilities": ["main"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "Candor",
+    "copyright": "Copyright (c) 2026 the Candor contributors. Licensed under MIT OR Apache-2.0.",
+    "license": "MIT OR Apache-2.0",
+    "category": "Utility",
+    "shortDescription": "Candor storage, cleaning and system care",
+    "longDescription": "Candor analyses storage and live resources, cleans with a dry run, quarantine and undo, and recovers files. Everything stays on this PC.",
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "createUpdaterArtifacts": false,
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English"],
+        "displayLanguageSelector": false,
+        "compression": "lzma"
+      }
+    }
+  },
+  "plugins": {}
+}
