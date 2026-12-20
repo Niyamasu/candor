@@ -1,0 +1,59 @@
+# Golden tree of win.user-temp: the rule must propose exactly the entries marked expected.
+schema = 1
+rule = "win.user-temp"
+
+# matches
+[[entry]]
+path = "{env:TEMP}\\old.tmp"
+kind = "file"
+size = 4096
+age_days = 10
+expected = true
+
+# matches in a subfolder
+[[entry]]
+path = "{env:TEMP}\\sub\\old.tmp"
+kind = "file"
+size = 2048
+age_days = 10
+expected = true
+
+# too young
+[[entry]]
+path = "{env:TEMP}\\young-old.tmp"
+kind = "file"
+size = 1024
+age_days = 2
+expected = false
+
+# outside the root
+[[entry]]
+path = "{known:LocalAppData}\\other\\old.tmp"
+kind = "file"
+size = 1024
+age_days = 10
+expected = false
+
+# held open by another process
+[[entry]]
+path = "{env:TEMP}\\held-old.tmp"
+kind = "file"
+size = 1024
+age_days = 10
+expected = false
+in_use = true
+
+# outside the root, reachable only through the junction
+[[entry]]
+path = "{known:Profile}\\Documents\\keep\\notes.txt"
+kind = "file"
+size = 100
+age_days = 400
+expected = false
+
+# a junction inside the root is never followed or proposed
+[[entry]]
+path = "{env:TEMP}\\link"
+kind = "junction"
+expected = false
+target = "{known:Profile}\\Documents\\keep"

@@ -1,0 +1,100 @@
+# Golden tree of privacy.chrome.cookies: only whole cookie stores (and their journal) match;
+# history, form data, bookmarks and passwords never do.
+schema = 1
+rule = "privacy.chrome.cookies"
+
+# the cookie store of the default profile
+[[entry]]
+path = "{known:LocalAppData}\\Google\\Chrome\\User Data\\Default\\Network\\Cookies"
+kind = "file"
+size = 20480
+age_days = 1
+expected = true
+
+# its rollback journal
+[[entry]]
+path = "{known:LocalAppData}\\Google\\Chrome\\User Data\\Default\\Network\\Cookies-journal"
+kind = "file"
+size = 512
+age_days = 1
+expected = true
+
+# the cookie store of a second profile
+[[entry]]
+path = "{known:LocalAppData}\\Google\\Chrome\\User Data\\Profile 1\\Network\\Cookies"
+kind = "file"
+size = 8192
+age_days = 2
+expected = true
+
+# history is never a whole-file item
+[[entry]]
+path = "{known:LocalAppData}\\Google\\Chrome\\User Data\\Default\\History"
+kind = "file"
+size = 4096
+age_days = 1
+expected = false
+
+# form data is never a whole-file item
+[[entry]]
+path = "{known:LocalAppData}\\Google\\Chrome\\User Data\\Default\\Web Data"
+kind = "file"
+size = 4096
+age_days = 1
+expected = false
+
+# bookmarks are never touched
+[[entry]]
+path = "{known:LocalAppData}\\Google\\Chrome\\User Data\\Default\\Bookmarks"
+kind = "file"
+size = 512
+age_days = 1
+expected = false
+
+# saved passwords are never touched
+[[entry]]
+path = "{known:LocalAppData}\\Google\\Chrome\\User Data\\Default\\Login Data"
+kind = "file"
+size = 2048
+age_days = 1
+expected = false
+
+# the pre-2021 location outside Network is not the store the rule names
+[[entry]]
+path = "{known:LocalAppData}\\Google\\Chrome\\User Data\\Default\\Cookies"
+kind = "file"
+size = 1024
+age_days = 400
+expected = false
+
+# a look-alike name in Network
+[[entry]]
+path = "{known:LocalAppData}\\Google\\Chrome\\User Data\\Default\\Network\\Cookies.bak"
+kind = "file"
+size = 1024
+age_days = 1
+expected = false
+
+# held open by the running browser
+[[entry]]
+path = "{known:LocalAppData}\\Google\\Chrome\\User Data\\Profile 2\\Network\\Cookies"
+kind = "file"
+size = 1024
+age_days = 1
+expected = false
+in_use = true
+
+# outside the root, reachable only through the junction below
+[[entry]]
+path = "{known:Profile}\\Documents\\keep\\Network\\Cookies"
+kind = "file"
+size = 100
+age_days = 1
+expected = false
+
+# a profile folder that is a junction is never followed or proposed
+[[entry]]
+path = "{known:LocalAppData}\\Google\\Chrome\\User Data\\Profile 3"
+kind = "junction"
+expected = false
+target = "{known:Profile}\\Documents\\keep"

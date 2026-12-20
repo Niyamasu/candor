@@ -1,0 +1,465 @@
+{
+  "$defs": {
+    "Detect": {
+      "additionalProperties": false,
+      "description": "Where a rule looks and what counts as a candidate.",
+      "properties": {
+        "exclude": {
+          "default": [],
+          "description": "Globs relative to a root that remove a candidate.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "follow_reparse_points": {
+          "default": false,
+          "description": "Must be false: reparse points are never followed (validated).",
+          "type": "boolean"
+        },
+        "include": {
+          "default": [],
+          "description": "Globs relative to a root that a candidate must match.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/DetectKind",
+          "description": "What is a candidate: files, folders, or build folders next to project markers."
+        },
+        "markers": {
+          "default": [],
+          "description": "Project markers for `project-artifact` (for example `Cargo.toml` next to `target`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "roots": {
+          "default": [],
+          "description": "Root folders, each `{env:NAME}` or `{known:Folder}` optionally followed by a relative\nsuffix (`{known:LocalAppData}\\CrashDumps`). Empty for pure `os-command` rules.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "DetectKind": {
+      "description": "What a candidate is.",
+      "oneOf": [
+        {
+          "const": "files",
+          "description": "Files matching the globs.",
+          "type": "string"
+        },
+        {
+          "const": "dirs",
+          "description": "Whole folders matching the globs.",
+          "type": "string"
+        },
+        {
+          "const": "project-artifact",
+          "description": "Build folders whose parent holds one of the markers.",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "description": "No file candidates: the rule only runs an OS tool or reports.",
+          "type": "string"
+        }
+      ]
+    },
+    "Measure": {
+      "additionalProperties": false,
+      "description": "How the benefit is estimated and verified.",
+      "properties": {
+        "expected": {
+          "$ref": "#/$defs/MeasureExpected",
+          "description": "The expected-bytes estimate."
+        },
+        "verify": {
+          "$ref": "#/$defs/MeasureVerify",
+          "description": "The verification after the run."
+        }
+      },
+      "required": [
+        "expected",
+        "verify"
+      ],
+      "type": "object"
+    },
+    "MeasureExpected": {
+      "description": "The expected-bytes estimate.",
+      "oneOf": [
+        {
+          "const": "allocated-size",
+          "description": "Sum of allocated sizes (unknown allocated size counts its logical size).",
+          "type": "string"
+        },
+        {
+          "const": "logical-size",
+          "description": "Sum of logical sizes.",
+          "type": "string"
+        },
+        {
+          "const": "command-output",
+          "description": "Parsed from the dry-run output of the OS tool.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "Not estimable before running.",
+          "type": "string"
+        }
+      ]
+    },
+    "MeasureVerify": {
+      "description": "The verification after the run.",
+      "oneOf": [
+        {
+          "const": "free-space-delta",
+          "description": "Free space before and after on each touched volume.",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "description": "Nothing is verified (report-only rules).",
+          "type": "string"
+        }
+      ]
+    },
+    "Preconditions": {
+      "additionalProperties": false,
+      "description": "Conditions checked at plan time and again before acting.",
+      "properties": {
+        "not_in_use": {
+          "default": true,
+          "description": "Skip files another process holds open (Restart Manager).",
+          "type": "boolean"
+        },
+        "older_than_days": {
+          "description": "Only items not written for at least this many days.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "processes_not_running": {
+          "default": [],
+          "description": "Process image names that must not be running (for example `chrome.exe`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "skip_cloud_placeholders": {
+          "default": true,
+          "description": "Must be true: cloud placeholders are always skipped (validated).",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "Reference": {
+      "additionalProperties": false,
+      "description": "A source for a rule.",
+      "properties": {
+        "note": {
+          "description": "What the source says, in English, for maintainers (not shown to users).",
+          "type": "string"
+        },
+        "url": {
+          "description": "The documentation URL (never fetched by Candor).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "note"
+      ],
+      "type": "object"
+    },
+    "RiskLevel": {
+      "description": "Risk level: Safe items may be pre-selected, Review items never are, Advanced items act only\nthrough an OS mechanism.",
+      "oneOf": [
+        {
+          "const": "safe",
+          "description": "Regenerated data; may be pre-selected.",
+          "type": "string"
+        },
+        {
+          "const": "review",
+          "description": "The user must look at each item; never pre-selected.",
+          "type": "string"
+        },
+        {
+          "const": "advanced",
+          "description": "Only through an OS tool (`os-command`), often with administrator rights.",
+          "type": "string"
+        }
+      ]
+    },
+    "Rule": {
+      "additionalProperties": false,
+      "description": "One cleanup rule.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/RuleAction",
+          "description": "The proposed action."
+        },
+        "benefit": {
+          "description": "Fluent id of the benefit explanation (`rules-...`).",
+          "type": "string"
+        },
+        "description": {
+          "description": "Fluent id of the description (`rules-...`).",
+          "type": "string"
+        },
+        "detect": {
+          "$ref": "#/$defs/Detect",
+          "description": "Where and what to look for."
+        },
+        "id": {
+          "description": "Dotted lowercase id, unique in the set, for example `win.user-temp`.",
+          "type": "string"
+        },
+        "measure": {
+          "$ref": "#/$defs/Measure",
+          "description": "How the benefit is estimated and verified."
+        },
+        "min_build": {
+          "description": "Lowest Windows build the rule applies to.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "os": {
+          "description": "Operating systems the rule applies to (`windows`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "preconditions": {
+          "$ref": "#/$defs/Preconditions",
+          "default": {
+            "not_in_use": true,
+            "processes_not_running": [],
+            "skip_cloud_placeholders": true
+          },
+          "description": "What must hold before an item is acted on."
+        },
+        "references": {
+          "description": "Sources for the rule (at least one).",
+          "items": {
+            "$ref": "#/$defs/Reference"
+          },
+          "type": "array"
+        },
+        "risk": {
+          "$ref": "#/$defs/RiskLevel",
+          "description": "The risk level."
+        },
+        "title": {
+          "description": "Fluent id of the title (`rules-...`).",
+          "type": "string"
+        },
+        "version": {
+          "description": "Semantic version of this rule.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "title",
+        "description",
+        "benefit",
+        "risk",
+        "os",
+        "detect",
+        "action",
+        "measure",
+        "references"
+      ],
+      "type": "object"
+    },
+    "RuleAction": {
+      "description": "The action a rule proposes; `match` must cover every variant.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Move to the quarantine store (restorable until purge).",
+          "properties": {
+            "kind": {
+              "const": "quarantine",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Send to the Recycle Bin.",
+          "properties": {
+            "kind": {
+              "const": "recycle",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Run an OS tool with exact arguments.",
+          "properties": {
+            "args": {
+              "description": "The exact arguments of the real run.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "dry_run_args": {
+              "default": [],
+              "description": "The exact arguments of the dry run (analysis); empty when the tool has none.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "os-command",
+              "type": "string"
+            },
+            "needs_admin": {
+              "description": "True when the tool needs administrator rights (runs in `candor-elevated`).",
+              "type": "boolean"
+            },
+            "program": {
+              "$ref": "#/$defs/RuleProgram",
+              "description": "The program, from the closed set."
+            }
+          },
+          "required": [
+            "kind",
+            "program",
+            "args",
+            "needs_admin"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Only measure and explain; never act.",
+          "properties": {
+            "kind": {
+              "const": "report-only",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RuleProgram": {
+      "description": "OS tools a rule may name (mirrors `candor_os::SystemProgram`).",
+      "oneOf": [
+        {
+          "const": "dism",
+          "description": "`Dism.exe`.",
+          "type": "string"
+        },
+        {
+          "const": "cleanmgr",
+          "description": "`cleanmgr.exe`.",
+          "type": "string"
+        },
+        {
+          "const": "vssadmin",
+          "description": "`vssadmin.exe`.",
+          "type": "string"
+        },
+        {
+          "const": "powercfg",
+          "description": "`powercfg.exe`.",
+          "type": "string"
+        },
+        {
+          "const": "windows-powershell",
+          "description": "Windows PowerShell, only for `Delete-DeliveryOptimizationCache`.",
+          "type": "string"
+        }
+      ]
+    },
+    "RuleSetId": {
+      "additionalProperties": false,
+      "description": "A rule set's identity.",
+      "properties": {
+        "id": {
+          "description": "Dotted lowercase id, for example `candor.windows.core`.",
+          "type": "string"
+        },
+        "version": {
+          "description": "Semantic version `MAJOR.MINOR.PATCH` (see `rules/CHANGELOG.md`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "version"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A rule file as written (before validation).",
+  "properties": {
+    "rule": {
+      "default": [],
+      "description": "The rules, in file order.",
+      "items": {
+        "$ref": "#/$defs/Rule"
+      },
+      "type": "array"
+    },
+    "ruleset": {
+      "$ref": "#/$defs/RuleSetId",
+      "description": "The rule set's id and semantic version."
+    },
+    "schema": {
+      "description": "The schema major version (must equal [`SUPPORTED_SCHEMA`]).",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema",
+    "ruleset"
+  ],
+  "title": "RuleSetSource",
+  "type": "object"
+}

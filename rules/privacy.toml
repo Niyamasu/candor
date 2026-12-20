@@ -1,0 +1,119 @@
+# Candor privacy rules (PLAN.md part G, schema 1): the native whole-file route, cookies only.
+#
+# Every rule here is Review (never pre-selected), quarantines whole cookie stores with their
+# SQLite companions, and requires the browser to be closed. History (`History`,
+# `places.sqlite`, which also holds Firefox bookmarks) and form data (`Web Data`,
+# `formhistory.sqlite`) are NEVER matched: they go through the browser's own clear-data page.
+# Each include starts with "*/" (one profile folder); candor-core narrows "*" to the profiles
+# the user chose. Display text lives in i18n/en-US/rules.ftl.
+
+schema = 1
+ruleset = { id = "candor.privacy", version = "1.0.0" }
+
+[[rule]]
+id = "privacy.chrome.cookies"
+version = "1.0.0"
+title = "rules-privacy-chrome-cookies-title"
+description = "rules-privacy-chrome-cookies-description"
+benefit = "rules-privacy-chrome-cookies-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:LocalAppData}\\Google\\Chrome\\User Data"]
+kind = "files"
+include = ["*/Network/Cookies", "*/Network/Cookies-journal"]
+follow_reparse_points = false
+
+[rule.preconditions]
+processes_not_running = ["chrome.exe"]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "quarantine"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://github.com/bleachbit/bleachbit/blob/master/cleaners/google_chrome.xml"
+note = "BleachBit's Chrome cleaner: cookies hold sign-in information"
+
+[[rule.references]]
+url = "https://chromium.googlesource.com/chromium/src/+/HEAD/docs/user_data_dir.md"
+note = "The Chrome user data directory on Windows is %LOCALAPPDATA%\\Google\\Chrome\\User Data"
+
+[[rule]]
+id = "privacy.edge.cookies"
+version = "1.0.0"
+title = "rules-privacy-edge-cookies-title"
+description = "rules-privacy-edge-cookies-description"
+benefit = "rules-privacy-edge-cookies-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:LocalAppData}\\Microsoft\\Edge\\User Data"]
+kind = "files"
+include = ["*/Network/Cookies", "*/Network/Cookies-journal"]
+follow_reparse_points = false
+
+[rule.preconditions]
+processes_not_running = ["msedge.exe"]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "quarantine"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://learn.microsoft.com/deployedge/microsoft-edge-browser-policies/userdatadir"
+note = "The UserDataDir policy can move the Edge user data folder"
+
+[[rule.references]]
+url = "https://github.com/bleachbit/bleachbit/blob/master/cleaners/google_chrome.xml"
+note = "Edge is Chromium-based: the cookie store sits in the profile's Network folder"
+
+[[rule]]
+id = "privacy.firefox.cookies"
+version = "1.0.0"
+title = "rules-privacy-firefox-cookies-title"
+description = "rules-privacy-firefox-cookies-description"
+benefit = "rules-privacy-firefox-cookies-benefit"
+risk = "review"
+os = ["windows"]
+min_build = 10240
+
+[rule.detect]
+roots = ["{known:RoamingAppData}\\Mozilla\\Firefox\\Profiles"]
+kind = "files"
+include = ["*/cookies.sqlite", "*/cookies.sqlite-wal", "*/cookies.sqlite-shm"]
+follow_reparse_points = false
+
+[rule.preconditions]
+processes_not_running = ["firefox.exe"]
+not_in_use = true
+skip_cloud_placeholders = true
+
+[rule.action]
+kind = "quarantine"
+
+[rule.measure]
+expected = "allocated-size"
+verify = "free-space-delta"
+
+[[rule.references]]
+url = "https://github.com/bleachbit/bleachbit/blob/master/cleaners/firefox.xml"
+note = "BleachBit's Firefox cleaner: cookies live in the profile's cookies.sqlite"
+
+[[rule.references]]
+url = "https://firefox-source-docs.mozilla.org/browser/places/index.html"
+note = "places.sqlite holds history and bookmarks, so no whole-file rule may match it"

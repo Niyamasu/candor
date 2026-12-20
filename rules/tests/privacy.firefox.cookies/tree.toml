@@ -1,0 +1,92 @@
+# Golden tree of privacy.firefox.cookies: only cookies.sqlite and its WAL companions match;
+# places.sqlite (history AND bookmarks) and formhistory.sqlite never do.
+schema = 1
+rule = "privacy.firefox.cookies"
+
+# the cookie store
+[[entry]]
+path = "{known:RoamingAppData}\\Mozilla\\Firefox\\Profiles\\abc123.default-release\\cookies.sqlite"
+kind = "file"
+size = 32768
+age_days = 1
+expected = true
+
+# its write-ahead log
+[[entry]]
+path = "{known:RoamingAppData}\\Mozilla\\Firefox\\Profiles\\abc123.default-release\\cookies.sqlite-wal"
+kind = "file"
+size = 4096
+age_days = 1
+expected = true
+
+# its shared-memory index
+[[entry]]
+path = "{known:RoamingAppData}\\Mozilla\\Firefox\\Profiles\\abc123.default-release\\cookies.sqlite-shm"
+kind = "file"
+size = 32768
+age_days = 1
+expected = true
+
+# history and bookmarks share places.sqlite: never a whole-file item
+[[entry]]
+path = "{known:RoamingAppData}\\Mozilla\\Firefox\\Profiles\\abc123.default-release\\places.sqlite"
+kind = "file"
+size = 8192
+age_days = 1
+expected = false
+
+# nor its write-ahead log
+[[entry]]
+path = "{known:RoamingAppData}\\Mozilla\\Firefox\\Profiles\\abc123.default-release\\places.sqlite-wal"
+kind = "file"
+size = 1024
+age_days = 1
+expected = false
+
+# form history is never a whole-file item
+[[entry]]
+path = "{known:RoamingAppData}\\Mozilla\\Firefox\\Profiles\\abc123.default-release\\formhistory.sqlite"
+kind = "file"
+size = 4096
+age_days = 1
+expected = false
+
+# saved passwords are never touched
+[[entry]]
+path = "{known:RoamingAppData}\\Mozilla\\Firefox\\Profiles\\abc123.default-release\\logins.json"
+kind = "file"
+size = 512
+age_days = 1
+expected = false
+
+# a cookie file one level too deep is not the profile's store
+[[entry]]
+path = "{known:RoamingAppData}\\Mozilla\\Firefox\\Profiles\\abc123.default-release\\backup\\cookies.sqlite"
+kind = "file"
+size = 1024
+age_days = 30
+expected = false
+
+# held open by the running browser
+[[entry]]
+path = "{known:RoamingAppData}\\Mozilla\\Firefox\\Profiles\\xyz789.work\\cookies.sqlite"
+kind = "file"
+size = 1024
+age_days = 1
+expected = false
+in_use = true
+
+# outside the root, reachable only through the junction below
+[[entry]]
+path = "{known:Profile}\\Documents\\keep\\cookies.sqlite"
+kind = "file"
+size = 100
+age_days = 1
+expected = false
+
+# a profile folder that is a junction is never followed or proposed
+[[entry]]
+path = "{known:RoamingAppData}\\Mozilla\\Firefox\\Profiles\\linked.profile"
+kind = "junction"
+expected = false
+target = "{known:Profile}\\Documents\\keep"

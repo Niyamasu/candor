@@ -1,0 +1,109 @@
+# Golden tree of dev.build-folders.node: the rule must propose exactly the entries marked expected.
+schema = 1
+rule = "dev.build-folders.node"
+
+# the project marker itself is never proposed
+[[entry]]
+path = "{known:Profile}\\src\\app\\package.json"
+kind = "file"
+size = 200
+age_days = 5
+expected = false
+
+# build folder next to its marker
+[[entry]]
+path = "{known:Profile}\\src\\app\\node_modules"
+kind = "dir"
+expected = true
+
+# inside the proposed folder (the folder is the item)
+[[entry]]
+path = "{known:Profile}\\src\\app\\node_modules\\out.bin"
+kind = "file"
+size = 4096
+age_days = 5
+expected = false
+
+# a different marker
+[[entry]]
+path = "{known:Profile}\\src\\plain\\App.csproj"
+kind = "file"
+size = 200
+age_days = 5
+expected = false
+
+# same folder name without its marker
+[[entry]]
+path = "{known:Profile}\\src\\plain\\node_modules"
+kind = "dir"
+expected = false
+
+[[entry]]
+path = "{known:Profile}\\src\\plain\\node_modules\\keep.txt"
+kind = "file"
+size = 100
+age_days = 5
+expected = false
+
+# wrong name
+[[entry]]
+path = "{known:Profile}\\src\\app\\node_modulesx"
+kind = "dir"
+expected = false
+
+# never under %APPDATA%
+[[entry]]
+path = "{known:RoamingAppData}\\Tool\\package.json"
+kind = "file"
+size = 200
+age_days = 5
+expected = false
+
+# outside the searched area
+[[entry]]
+path = "{known:RoamingAppData}\\Tool\\node_modules"
+kind = "dir"
+expected = false
+
+[[entry]]
+path = "{known:Profile}\\src\\busy\\package.json"
+kind = "file"
+size = 200
+age_days = 5
+expected = false
+
+# a file inside is held open, so the folder is skipped
+[[entry]]
+path = "{known:Profile}\\src\\busy\\node_modules"
+kind = "dir"
+expected = false
+
+[[entry]]
+path = "{known:Profile}\\src\\busy\\node_modules\\locked.bin"
+kind = "file"
+size = 1024
+age_days = 5
+expected = false
+in_use = true
+
+# outside the root's projects, reachable only through the junction
+[[entry]]
+path = "{known:Profile}\\Documents\\keep\\notes.txt"
+kind = "file"
+size = 100
+age_days = 400
+expected = false
+
+[[entry]]
+path = "{known:Profile}\\src\\linked\\package.json"
+kind = "file"
+size = 200
+age_days = 5
+expected = false
+
+# a junction named like a build folder is never proposed
+[[entry]]
+path = "{known:Profile}\\src\\linked\\node_modules"
+kind = "junction"
+expected = false
+target = "{known:Profile}\\Documents\\keep"

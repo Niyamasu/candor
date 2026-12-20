@@ -1,0 +1,75 @@
+# Golden tree of browser.chrome.cache: the rule must propose exactly the entries marked expected.
+schema = 1
+rule = "browser.chrome.cache"
+
+# cache file
+[[entry]]
+path = "{known:LocalAppData}\\Google\\Chrome\\User Data\\Default\\Cache\\Cache_Data\\data_1"
+kind = "file"
+size = 8192
+age_days = 3
+expected = true
+
+# code cache file
+[[entry]]
+path = "{known:LocalAppData}\\Google\\Chrome\\User Data\\Profile 1\\Code Cache\\js\\index"
+kind = "file"
+size = 4096
+age_days = 3
+expected = true
+
+# shader cache file
+[[entry]]
+path = "{known:LocalAppData}\\Google\\Chrome\\User Data\\ShaderCache\\data_0"
+kind = "file"
+size = 4096
+age_days = 3
+expected = true
+
+# wrong name: bookmarks are never cache
+[[entry]]
+path = "{known:LocalAppData}\\Google\\Chrome\\User Data\\Default\\Bookmarks"
+kind = "file"
+size = 512
+age_days = 3
+expected = false
+
+# wrong name: history is never cache
+[[entry]]
+path = "{known:LocalAppData}\\Google\\Chrome\\User Data\\Default\\History"
+kind = "file"
+size = 512
+age_days = 3
+expected = false
+
+# outside the root
+[[entry]]
+path = "{known:LocalAppData}\\Google\\Other\\Default\\Cache\\Cache_Data\\data_1"
+kind = "file"
+size = 1024
+age_days = 3
+expected = false
+
+# held open by the browser
+[[entry]]
+path = "{known:LocalAppData}\\Google\\Chrome\\User Data\\Default\\Cache\\Cache_Data\\held"
+kind = "file"
+size = 1024
+age_days = 3
+expected = false
+in_use = true
+
+# outside the root, reachable only through the junction
+[[entry]]
+path = "{known:Profile}\\Documents\\keep\\notes.txt"
+kind = "file"
+size = 100
+age_days = 400
+expected = false
+
+# a junction inside the root is never followed or proposed
+[[entry]]
+path = "{known:LocalAppData}\\Google\\Chrome\\User Data\\Default\\Cache\\Cache_Data\\link"
+kind = "junction"
+expected = false
+target = "{known:Profile}\\Documents\\keep"

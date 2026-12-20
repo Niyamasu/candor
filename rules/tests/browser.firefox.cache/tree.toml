@@ -1,0 +1,59 @@
+# Golden tree of browser.firefox.cache: the rule must propose exactly the entries marked expected.
+schema = 1
+rule = "browser.firefox.cache"
+
+# cache entry
+[[entry]]
+path = "{known:LocalAppData}\\Mozilla\\Firefox\\Profiles\\abcd.default-release\\cache2\\entries\\0A1B"
+kind = "file"
+size = 8192
+age_days = 3
+expected = true
+
+# cache index
+[[entry]]
+path = "{known:LocalAppData}\\Mozilla\\Firefox\\Profiles\\abcd.default-release\\cache2\\index"
+kind = "file"
+size = 1024
+age_days = 3
+expected = true
+
+# wrong name: not cache2
+[[entry]]
+path = "{known:LocalAppData}\\Mozilla\\Firefox\\Profiles\\abcd.default-release\\startupCache\\x.bin"
+kind = "file"
+size = 1024
+age_days = 3
+expected = false
+
+# outside the root: the roaming profile holds bookmarks and history
+[[entry]]
+path = "{known:RoamingAppData}\\Mozilla\\Firefox\\Profiles\\abcd.default-release\\places.sqlite"
+kind = "file"
+size = 4096
+age_days = 3
+expected = false
+
+# held open by Firefox
+[[entry]]
+path = "{known:LocalAppData}\\Mozilla\\Firefox\\Profiles\\abcd.default-release\\cache2\\entries\\held"
+kind = "file"
+size = 1024
+age_days = 3
+expected = false
+in_use = true
+
+# outside the root, reachable only through the junction
+[[entry]]
+path = "{known:Profile}\\Documents\\keep\\notes.txt"
+kind = "file"
+size = 100
+age_days = 400
+expected = false
+
+# a junction inside the root is never followed or proposed
+[[entry]]
+path = "{known:LocalAppData}\\Mozilla\\Firefox\\Profiles\\abcd.default-release\\cache2\\link"
+kind = "junction"
+expected = false
+target = "{known:Profile}\\Documents\\keep"

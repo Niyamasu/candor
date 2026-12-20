@@ -1,0 +1,59 @@
+# Golden tree of downloads.old: the rule must propose exactly the entries marked expected.
+schema = 1
+rule = "downloads.old"
+
+# matches
+[[entry]]
+path = "{known:Downloads}\\setup.exe"
+kind = "file"
+size = 4096
+age_days = 120
+expected = true
+
+# matches in a subfolder
+[[entry]]
+path = "{known:Downloads}\\sub\\setup.exe"
+kind = "file"
+size = 2048
+age_days = 120
+expected = true
+
+# too young
+[[entry]]
+path = "{known:Downloads}\\young-setup.exe"
+kind = "file"
+size = 1024
+age_days = 30
+expected = false
+
+# outside the root
+[[entry]]
+path = "{known:Profile}\\Desktop\\setup.exe"
+kind = "file"
+size = 1024
+age_days = 120
+expected = false
+
+# held open by another process
+[[entry]]
+path = "{known:Downloads}\\held-setup.exe"
+kind = "file"
+size = 1024
+age_days = 120
+expected = false
+in_use = true
+
+# outside the root, reachable only through the junction
+[[entry]]
+path = "{known:Profile}\\Documents\\keep\\notes.txt"
+kind = "file"
+size = 100
+age_days = 400
+expected = false
+
+# a junction inside the root is never followed or proposed
+[[entry]]
+path = "{known:Downloads}\\link"
+kind = "junction"
+expected = false
+target = "{known:Profile}\\Documents\\keep"

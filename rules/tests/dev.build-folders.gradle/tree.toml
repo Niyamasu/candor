@@ -1,0 +1,109 @@
+# Golden tree of dev.build-folders.gradle: the rule must propose exactly the entries marked expected.
+schema = 1
+rule = "dev.build-folders.gradle"
+
+# the project marker itself is never proposed
+[[entry]]
+path = "{known:Profile}\\src\\app\\build.gradle.kts"
+kind = "file"
+size = 200
+age_days = 5
+expected = false
+
+# build folder next to its marker
+[[entry]]
+path = "{known:Profile}\\src\\app\\build"
+kind = "dir"
+expected = true
+
+# inside the proposed folder (the folder is the item)
+[[entry]]
+path = "{known:Profile}\\src\\app\\build\\out.bin"
+kind = "file"
+size = 4096
+age_days = 5
+expected = false
+
+# a different marker
+[[entry]]
+path = "{known:Profile}\\src\\plain\\Cargo.toml"
+kind = "file"
+size = 200
+age_days = 5
+expected = false
+
+# same folder name without its marker
+[[entry]]
+path = "{known:Profile}\\src\\plain\\build"
+kind = "dir"
+expected = false
+
+[[entry]]
+path = "{known:Profile}\\src\\plain\\build\\keep.txt"
+kind = "file"
+size = 100
+age_days = 5
+expected = false
+
+# wrong name
+[[entry]]
+path = "{known:Profile}\\src\\app\\buildx"
+kind = "dir"
+expected = false
+
+# never under %APPDATA%
+[[entry]]
+path = "{known:RoamingAppData}\\Tool\\build.gradle.kts"
+kind = "file"
+size = 200
+age_days = 5
+expected = false
+
+# outside the searched area
+[[entry]]
+path = "{known:RoamingAppData}\\Tool\\build"
+kind = "dir"
+expected = false
+
+[[entry]]
+path = "{known:Profile}\\src\\busy\\build.gradle.kts"
+kind = "file"
+size = 200
+age_days = 5
+expected = false
+
+# a file inside is held open, so the folder is skipped
+[[entry]]
+path = "{known:Profile}\\src\\busy\\build"
+kind = "dir"
+expected = false
+
+[[entry]]
+path = "{known:Profile}\\src\\busy\\build\\locked.bin"
+kind = "file"
+size = 1024
+age_days = 5
+expected = false
+in_use = true
+
+# outside the root's projects, reachable only through the junction
+[[entry]]
+path = "{known:Profile}\\Documents\\keep\\notes.txt"
+kind = "file"
+size = 100
+age_days = 400
+expected = false
+
+[[entry]]
+path = "{known:Profile}\\src\\linked\\build.gradle.kts"
+kind = "file"
+size = 200
+age_days = 5
+expected = false
+
+# a junction named like a build folder is never proposed
+[[entry]]
+path = "{known:Profile}\\src\\linked\\build"
+kind = "junction"
+expected = false
+target = "{known:Profile}\\Documents\\keep"

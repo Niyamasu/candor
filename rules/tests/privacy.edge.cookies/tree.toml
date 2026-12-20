@@ -1,0 +1,68 @@
+# Golden tree of privacy.edge.cookies: only whole cookie stores (and their journal) match;
+# history, form data and Chrome's folders never do.
+schema = 1
+rule = "privacy.edge.cookies"
+
+# the cookie store of the default profile
+[[entry]]
+path = "{known:LocalAppData}\\Microsoft\\Edge\\User Data\\Default\\Network\\Cookies"
+kind = "file"
+size = 16384
+age_days = 1
+expected = true
+
+# its rollback journal
+[[entry]]
+path = "{known:LocalAppData}\\Microsoft\\Edge\\User Data\\Default\\Network\\Cookies-journal"
+kind = "file"
+size = 512
+age_days = 1
+expected = true
+
+# history is never a whole-file item
+[[entry]]
+path = "{known:LocalAppData}\\Microsoft\\Edge\\User Data\\Default\\History"
+kind = "file"
+size = 4096
+age_days = 1
+expected = false
+
+# form data is never a whole-file item
+[[entry]]
+path = "{known:LocalAppData}\\Microsoft\\Edge\\User Data\\Default\\Web Data"
+kind = "file"
+size = 4096
+age_days = 1
+expected = false
+
+# Chrome's store is another rule's
+[[entry]]
+path = "{known:LocalAppData}\\Google\\Chrome\\User Data\\Default\\Network\\Cookies"
+kind = "file"
+size = 1024
+age_days = 1
+expected = false
+
+# held open by the running browser
+[[entry]]
+path = "{known:LocalAppData}\\Microsoft\\Edge\\User Data\\Profile 1\\Network\\Cookies"
+kind = "file"
+size = 1024
+age_days = 1
+expected = false
+in_use = true
+
+# outside the root, reachable only through the junction below
+[[entry]]
+path = "{known:Profile}\\Documents\\keep\\Network\\Cookies"
+kind = "file"
+size = 100
+age_days = 1
+expected = false
+
+# a profile folder that is a junction is never followed or proposed
+[[entry]]
+path = "{known:LocalAppData}\\Microsoft\\Edge\\User Data\\Profile 2"
+kind = "junction"
+expected = false
+target = "{known:Profile}\\Documents\\keep"

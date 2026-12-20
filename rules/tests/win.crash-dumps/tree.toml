@@ -1,0 +1,59 @@
+# Golden tree of win.crash-dumps: the rule must propose exactly the entries marked expected.
+schema = 1
+rule = "win.crash-dumps"
+
+# matches
+[[entry]]
+path = "{known:LocalAppData}\\CrashDumps\\app.exe.1234.dmp"
+kind = "file"
+size = 4096
+age_days = 30
+expected = true
+
+# matches in a subfolder
+[[entry]]
+path = "{known:LocalAppData}\\CrashDumps\\sub\\app.exe.1234.dmp"
+kind = "file"
+size = 2048
+age_days = 30
+expected = true
+
+# wrong name
+[[entry]]
+path = "{known:LocalAppData}\\CrashDumps\\readme.txt"
+kind = "file"
+size = 1024
+age_days = 30
+expected = false
+
+# outside the root
+[[entry]]
+path = "{known:LocalAppData}\\Other\\app.exe.99.dmp"
+kind = "file"
+size = 1024
+age_days = 30
+expected = false
+
+# held open by another process
+[[entry]]
+path = "{known:LocalAppData}\\CrashDumps\\held-app.exe.1234.dmp"
+kind = "file"
+size = 1024
+age_days = 30
+expected = false
+in_use = true
+
+# outside the root, reachable only through the junction
+[[entry]]
+path = "{known:Profile}\\Documents\\keep\\notes.txt"
+kind = "file"
+size = 100
+age_days = 400
+expected = false
+
+# a junction inside the root is never followed or proposed
+[[entry]]
+path = "{known:LocalAppData}\\CrashDumps\\link"
+kind = "junction"
+expected = false
+target = "{known:Profile}\\Documents\\keep"
