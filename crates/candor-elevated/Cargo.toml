@@ -1,0 +1,37 @@
+[package]
+name = "candor-elevated"
+description = "The one-shot elevated helper: one size-limited request over a private named pipe, guards re-checked, one operation, exit."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+# The binary has no unit tests. Its test harness would be linked with the helper's
+# requireAdministrator manifest (build.rs embeds it into the bin target), so a standard user
+# could not even list it (ERROR_ELEVATION_REQUIRED). The helper is tested through the library
+# and the integration tests.
+[[bin]]
+name = "candor-elevated"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+candor-core.workspace = true
+candor-fs-parsers.workspace = true
+candor-os.workspace = true
+fluent-bundle.workspace = true
+thiserror.workspace = true
+unic-langid.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+candor-os-windows.workspace = true
+
+[build-dependencies]
+embed-resource.workspace = true
+
+[dev-dependencies]
+candor-testkit.workspace = true
+
+[lints]
+workspace = true
