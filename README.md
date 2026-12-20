@@ -17,6 +17,17 @@ and after), the hash-chained audit log and a JSON/Markdown report.
 history, audit and logs) is built and awaiting your approval. See [docs/PLAN.md](docs/PLAN.md)
 and [PROGRESS.md](PROGRESS.md).
 
+## Documentation
+
+| Page | Reader's question |
+|---|---|
+| [docs/getting-started.md](docs/getting-started.md) | How do I set up, build, run and test it? |
+| [docs/architecture.md](docs/architecture.md) | Which crate depends on which, and where does data live? |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How do I build, test, lint and send a change? |
+| [CHANGELOG.md](CHANGELOG.md) | What changed? |
+| [docs/PLAN.md](docs/PLAN.md), [PROGRESS.md](PROGRESS.md) | What is planned, and what is done? |
+| [docs/RELEASE.md](docs/RELEASE.md), [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md), [rules/CHANGELOG.md](rules/CHANGELOG.md) | Release process, reviewed third-party crates, rule-set history. |
+
 ## Build
 
 Requirements: Windows 10 or 11, the Rust toolchain pinned in `rust-toolchain.toml` (installed
@@ -27,6 +38,12 @@ cargo build --workspace
 cargo xtask ci        # format, lints, structural checks, tests, docs, cargo-deny
 cargo xtask fuzz      # fuzz targets in a Linux container (needs Docker)
 ```
+
+Quickstart: run the command-line program with `cargo run -p candor-cli -- scan D:\Projects`
+(the binary is named `candor`, `crates/candor-cli/Cargo.toml`). Run the graphical program with
+`cargo run -p candor-gui` (the binary is `candor-gui`; `crates/candor-gui/build.rs` builds a
+fallback page when `frontend/dist` is missing, so build the frontend first for the real
+interface). See [docs/getting-started.md](docs/getting-started.md).
 
 Tests that create files need `CANDOR_TEST_ROOT` set to a folder on a drive other than the
 system drive (for example `D:\CandorTestRoot`); they refuse to run anywhere else.
@@ -110,15 +127,15 @@ candor-gui                                                   # the graphical int
 
 | Path | Contents |
 |---|---|
-| `crates/candor-core` | All logic; no UI and no OS calls. |
+| `crates/candor-core` | All logic (scan model, analyses, cleaning plans, quarantine, history, audit, reports); no UI and no OS calls. |
 | `crates/candor-os` | OS-neutral traits and types. |
 | `crates/candor-os-windows` | The Windows implementation of those traits. |
-| `crates/candor-fs-parsers` | Pure parsers of on-disk structures (fuzzed). |
-| `crates/candor-rules` | Cleanup rules (Phase 2). |
+| `crates/candor-fs-parsers` | Pure, bounds-checked parsers of on-disk, registry and IOCTL byte formats (fuzzed). |
+| `crates/candor-rules` | Cleanup rule schema, loader and validation; the rule data lives in `rules/`. |
 | `crates/candor-cli` | The `candor` command-line program. |
-| `crates/candor-gui` | The graphical program (Phase 5). |
-| `crates/candor-elevated` | The one-shot elevated helper (Phase 2). |
-| `crates/candor-testkit` | Test sandbox, tree builders and fakes. |
+| `crates/candor-gui` | The graphical program: Tauri 2 command handlers over `candor-core`, with a Vue 3 frontend in `crates/candor-gui/frontend`. |
+| `crates/candor-elevated` | The one-shot elevated helper: one size-limited request over a private named pipe, one operation, exit. |
+| `crates/candor-testkit` | Test-only support: sandbox guard, temp-tree builders and in-memory fakes. |
 | `i18n/en-US` | All user-facing text (Fluent). |
 | `xtask`, `fuzz` | Developer tasks and fuzz targets. |
 
