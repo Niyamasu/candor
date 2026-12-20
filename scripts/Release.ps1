@@ -81,13 +81,23 @@ function Write-Step {
 } # End of function Write-Step.
 
 function Invoke-Checked {
-    # Runs a native command and stops the script when it returns a non-zero exit code.
+    # Runs a native command and stops the script only when it returns a non-zero exit code. Native tools (cargo,
+    # npm, tauri) write progress to stderr; under $ErrorActionPreference = 'Stop' with a redirected stream, Windows
+    # PowerShell 5.1 wraps each stderr line as a terminating error and would abort a build that is actually
+    # succeeding. Relax the preference around the call and judge success by the exit code alone.
     param(
         [string]$What,
         [scriptblock]$Command
     )
 
-    & $Command
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $Command
+    }
+    finally {
+        $ErrorActionPreference = $previousPreference
+    } # End of TRY/FINALLY native command.
     $commandFailed = ($LASTEXITCODE -ne 0)
     if ($commandFailed) {
         throw "$What failed (exit code $LASTEXITCODE)."
