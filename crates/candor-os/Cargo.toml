@@ -1,0 +1,19 @@
+[package]
+name = "candor-os"
+description = "OS-neutral traits and types for the operating-system capabilities Candor reads."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+candor-fs-parsers.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
