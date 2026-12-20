@@ -1,0 +1,2 @@
+NTFS DisableDeleteNotify = 1  (N??o permite que opera????es TRIM sejam enviadas a dispositivos de armazenamento)
+ReFS DisableDeleteNotify = 0  (Permite que opera????es TRIM sejam enviadas ao dispositivo de armazenamento)

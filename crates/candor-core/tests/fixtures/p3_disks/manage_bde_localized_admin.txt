@@ -1,0 +1,9 @@
+Criptografia de Unidade de Disco BitLocker: Ferramenta de Configuracao versao 10.0.26100
+Copyright (C) 2013 Microsoft Corporation. Todos os direitos reservados.
+
+Volume C: [Windows]
+[Volume do Sistema Operacional]
+
+    Tamanho:                 475,69 GB
+    Status da Conversao:     Totalmente Criptografado
+    Status da Protecao:      A Protecao Esta Ativada

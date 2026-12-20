@@ -1,0 +1,52 @@
+---
+source: crates/candor-core/tests/p5_reports_html.rs
+expression: html
+---
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<title>plan-report-title</title>
+<style>body{font-family:system-ui,sans-serif;margin:2rem;line-height:1.4;}table{border-collapse:collapse;margin:0.5rem 0 1rem;}th,td{border:1px solid #999;padding:0.25rem 0.5rem;text-align:left;vertical-align:top;}th{background:#eee;}code{font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere;}@media (prefers-color-scheme: dark){body{background:#1e1e1e;color:#e6e6e6;}th{background:#333;}th,td{border-color:#666;}}</style>
+</head>
+<body>
+<main>
+<h1>plan-report-title</h1>
+<p>plan-report-summary(hash=5a3b28739a8509ff304fb5add846fabef475d4685eadf85bb1250e44eb26d74f, items=3, plan=test-plan)</p>
+<h2>plan-report-items-heading</h2>
+<table>
+<thead>
+<tr><th>plan-report-column-item</th><th>plan-report-column-risk</th><th>plan-report-column-action</th><th>plan-report-column-size</th><th>plan-report-column-selected</th><th>plan-report-column-path</th><th>plan-report-column-reason</th></tr>
+</thead>
+<tbody>
+<tr><td>0</td><td>plan-risk-safe</td><td>plan-action-quarantine</td><td>512</td><td>plan-report-selected-yes</td><td><code>D:\v\Users\me\AppData\Local\Temp\b&amp;b&#39;s &lt;x&gt;.tmp</code></td><td>plan-reason-old-file(bytes=512, days=30, marker=, rule=test.temp, title=rules-t-title)</td></tr>
+<tr><td>1</td><td>plan-risk-safe</td><td>plan-action-quarantine</td><td>4096</td><td>plan-report-selected-yes</td><td><code>D:\v\Users\me\AppData\Local\Temp\old.tmp</code></td><td>plan-reason-old-file(bytes=4096, days=30, marker=, rule=test.temp, title=rules-t-title)</td></tr>
+<tr><td>2</td><td>plan-risk-review</td><td>plan-action-recycle</td><td>2048</td><td>plan-report-selected-no</td><td><code>D:\v\Users\me\Downloads\setup.tmp</code></td><td>plan-reason-file(bytes=2048, days=90, marker=, rule=test.downloads, title=rules-t-title)</td></tr>
+</tbody>
+</table>
+<h2>plan-report-warnings-heading</h2>
+<ul>
+<li><code>D:\v\Users\me\Downloads\setup.tmp</code>: plan-cloud-warning(provider=OneDrive)</li>
+</ul>
+<h2>plan-report-skipped-heading</h2>
+<table>
+<thead>
+<tr><th>plan-report-column-path</th><th>plan-report-column-rule</th><th>plan-report-column-reason</th></tr>
+</thead>
+<tbody>
+<tr><td><code>D:\v\Users\me\AppData\Local\Temp\cloud.tmp</code></td><td><code>test.temp</code></td><td>plan-skip-cloud-placeholder</td></tr>
+<tr><td><code>D:\v\Users\me\AppData\Local\Temp\held.tmp</code></td><td><code>test.temp</code></td><td>plan-skip-in-use</td></tr>
+</tbody>
+</table>
+<h2>plan-report-totals-heading</h2>
+<ul>
+<li>plan-report-total-line(bytes=4608, items=2, risk=plan-risk-safe)</li>
+<li>plan-report-total-line(bytes=2048, items=1, risk=plan-risk-review)</li>
+<li>plan-report-total-line(bytes=0, items=0, risk=plan-risk-advanced)</li>
+<li>plan-quarantine-same-volume-note(bytes=4608)</li>
+</ul>
+</main>
+</body>
+</html>

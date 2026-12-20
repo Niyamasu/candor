@@ -1,0 +1,136 @@
+---
+source: crates/candor-core/tests/execute_report.rs
+expression: json
+---
+{
+  "schema_version": 1,
+  "report_kind": "execution",
+  "plan_id": "test-run-7",
+  "plan_hash": "b080baf283a5370dbee6de9de43a0b05267ac7a527391dbd3f24db8b9b6136e7",
+  "results": [
+    {
+      "item": 0,
+      "path": "D:\\CandorTestRoot\\report\\old.tmp",
+      "rule_id": "test.temp",
+      "action": "recycle",
+      "allocated_size": 4096,
+      "outcome": "done",
+      "audit_seq": 11
+    },
+    {
+      "item": 1,
+      "path": "D:\\CandorTestRoot\\report\\cache.bin",
+      "rule_id": "test.temp",
+      "action": "quarantine",
+      "allocated_size": 8192,
+      "outcome": "done",
+      "audit_seq": 12
+    },
+    {
+      "item": 2,
+      "path": "D:\\CandorTestRoot\\report\\held|open.log",
+      "rule_id": "test.temp",
+      "action": "recycle",
+      "allocated_size": 512,
+      "outcome": "skipped",
+      "reason": "in-use",
+      "audit_seq": 13
+    },
+    {
+      "item": 3,
+      "path": "D:\\CandorTestRoot\\report\\gone.tmp",
+      "rule_id": "test.temp",
+      "action": "permanent-delete",
+      "allocated_size": 64,
+      "outcome": "skipped",
+      "reason": "changed-since-plan",
+      "audit_seq": 14
+    },
+    {
+      "item": 4,
+      "path": "D:\\CandorTestRoot",
+      "rule_id": "test.temp",
+      "action": "os-mechanism",
+      "allocated_size": 0,
+      "outcome": "failed",
+      "error": {
+        "id": "execute-error-exit-code",
+        "args": {
+          "code": {
+            "type": "integer",
+            "value": 5
+          }
+        }
+      },
+      "audit_seq": 15
+    }
+  ],
+  "measurements": [
+    {
+      "volume_root": "D:\\",
+      "free_before": 10000,
+      "free_after": 14096,
+      "freed_bytes": 4096
+    },
+    {
+      "volume_root": "\\\\candor-test-host\\share\\",
+      "free_before": 500,
+      "free_after": null,
+      "freed_bytes": null
+    }
+  ],
+  "totals": {
+    "done": 2,
+    "skipped": 2,
+    "failed": 1,
+    "freed_bytes": 4096,
+    "held_until_purge_bytes": 8192
+  },
+  "elevations": [
+    {
+      "items": [
+        4
+      ],
+      "program": "dism",
+      "reason": {
+        "id": "execute-elevation-reason",
+        "args": {
+          "items": {
+            "type": "unsigned",
+            "value": 1
+          },
+          "program": {
+            "type": "text",
+            "value": "dism"
+          }
+        }
+      }
+    }
+  ],
+  "limitations": [
+    {
+      "what": {
+        "id": "execute-limitation-held-until-purge",
+        "args": {
+          "bytes": {
+            "type": "unsigned",
+            "value": 8192
+          }
+        }
+      },
+      "why": {
+        "id": "execute-limitation-held-until-purge-why",
+        "args": {}
+      },
+      "how_to_enable": {
+        "id": "execute-limitation-held-until-purge-how",
+        "args": {}
+      },
+      "severity": "info"
+    }
+  ],
+  "audit_head": {
+    "seq": 15,
+    "hash": "abababababababababababababababababababababababababababababababab"
+  }
+}

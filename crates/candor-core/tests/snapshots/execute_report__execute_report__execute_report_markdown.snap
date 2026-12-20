@@ -1,0 +1,40 @@
+---
+source: crates/candor-core/tests/execute_report.rs
+expression: markdown
+---
+# [execute-report-title]
+
+[execute-report-plan hash=b080baf283a5370dbee6de9de43a0b05267ac7a527391dbd3f24db8b9b6136e7 plan=test-run-7]
+
+## [execute-report-results-heading]
+
+| [execute-report-column-item] | [execute-report-column-path] | [execute-report-column-action] | [execute-report-column-size] | [execute-report-column-outcome] |
+| --- | --- | --- | --- | --- |
+| 0 | D:\CandorTestRoot\report\old.tmp | [execute-report-action action=recycle] | [execute-report-bytes bytes=4096] | [execute-outcome-done] |
+| 1 | D:\CandorTestRoot\report\cache.bin | [execute-report-action action=quarantine] | [execute-report-bytes bytes=8192] | [execute-outcome-done] |
+| 2 | D:\CandorTestRoot\report\held\|open.log | [execute-report-action action=recycle] | [execute-report-bytes bytes=512] | [execute-skip-in-use] |
+| 3 | D:\CandorTestRoot\report\gone.tmp | [execute-report-action action=permanent-delete] | [execute-report-bytes bytes=64] | [execute-skip-changed-since-plan] |
+| 4 | D:\CandorTestRoot | [execute-report-action action=os-mechanism] | [execute-report-bytes bytes=0] | [execute-error-exit-code code=5] |
+
+## [execute-report-measurements-heading]
+
+| [execute-report-column-volume] | [execute-report-column-before] | [execute-report-column-after] | [execute-report-column-freed] |
+| --- | --- | --- | --- |
+| D:\ | [execute-report-bytes bytes=10000] | [execute-report-bytes bytes=14096] | [execute-report-freed bytes=4096] |
+| \\candor-test-host\share\ | [execute-report-bytes bytes=500] | [execute-report-not-measured] | [execute-report-not-measured] |
+
+## [execute-report-totals-heading]
+
+- [execute-report-totals done=2 failed=1 skipped=2]
+- [execute-report-freed bytes=4096]
+- [execute-report-held-until-purge bytes=8192]
+
+## [execute-report-elevations-heading]
+
+- [execute-elevation-reason items=1 program=dism]
+
+## [execute-report-limitations-heading]
+
+- [execute-limitation-held-until-purge bytes=8192] [execute-limitation-held-until-purge-why] [execute-limitation-held-until-purge-how]
+
+[execute-report-audit-head hash=abababababababababababababababababababababababababababababababab seq=15]

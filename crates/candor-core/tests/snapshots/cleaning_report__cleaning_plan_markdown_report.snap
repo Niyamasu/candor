@@ -1,0 +1,44 @@
+---
+source: crates/candor-core/tests/cleaning_report.rs
+expression: markdown
+---
+# plan-report-title
+
+plan-report-summary(hash=17f4fc4c7d25442126254c756f62f884354fc28801dc8dc1248d9aaa5be4e91a, items=4, plan=test-plan)
+
+## plan-report-items-heading
+
+| plan-report-column-item | plan-report-column-risk | plan-report-column-action | plan-report-column-size | plan-report-column-selected | plan-report-column-path | plan-report-column-reason |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | plan-risk-safe | plan-action-quarantine | 4096 | plan-report-selected-yes | `D:\v\Users\me\AppData\Local\Temp\old.tmp` | plan-reason-old-file(bytes=4096, days=30, marker=, rule=test.temp, title=rules-t-title) |
+| 1 | plan-risk-review | plan-action-recycle | 2048 | plan-report-selected-no | `D:\v\Users\me\Downloads\setup.tmp` | plan-reason-file(bytes=2048, days=90, marker=, rule=test.downloads, title=rules-t-title) |
+| 2 | plan-risk-advanced | plan-action-os-mechanism | 0 | plan-report-selected-no | `D:\v\Windows\System32\Dism.exe` | plan-reason-os-mechanism(bytes=0, days=0, marker=, rule=test.dism, title=rules-t-title) |
+| 3 | plan-risk-review | plan-action-report-only | 9000 | plan-report-selected-no | `D:\v\Windows\Installer\a.msp` | plan-reason-report-only(bytes=9000, days=400, marker=, rule=test.installer, title=rules-t-title) |
+
+## plan-report-commands-heading
+
+- plan-report-command(command=%SystemRoot%\System32\Dism.exe /Online /Cleanup-Image /StartComponentCleanup, item=2)
+- plan-report-dry-run-command(command=%SystemRoot%\System32\Dism.exe /Online /Cleanup-Image /AnalyzeComponentStore)
+- plan-report-needs-admin
+
+## plan-report-warnings-heading
+
+- `D:\v\Users\me\Downloads\setup.tmp`: plan-cloud-warning(provider=OneDrive)
+
+## plan-report-skipped-heading
+
+| plan-report-column-path | plan-report-column-rule | plan-report-column-reason |
+| --- | --- | --- |
+| `D:\v\Users\me\AppData\Local\Temp\cloud.tmp` | `test.temp` | plan-skip-cloud-placeholder |
+| `D:\v\Users\me\AppData\Local\Temp\held.tmp` | `test.temp` | plan-skip-in-use |
+
+## plan-report-totals-heading
+
+- plan-report-total-line(bytes=4096, items=1, risk=plan-risk-safe)
+- plan-report-total-line(bytes=2048, items=1, risk=plan-risk-review)
+- plan-report-total-line(bytes=0, items=1, risk=plan-risk-advanced)
+- plan-quarantine-same-volume-note(bytes=4096)
+
+## plan-report-limitations-heading
+
+- plan-limitation-folder-unreadable(path=D:\v\Users\me\AppData\Local\Temp\locked) error-os(kind=access-denied, operation=read-directory, target=D:\v\Users\me\AppData\Local\Temp\locked, target_kind=path)

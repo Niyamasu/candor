@@ -1,0 +1,215 @@
+---
+source: crates/candor-core/tests/p3_startup_report.rs
+expression: json
+---
+{
+  "schema_version": 1,
+  "items": [
+    {
+      "id": "run:user:native:Sync",
+      "kind": "run",
+      "scope": "user",
+      "name": "Sync",
+      "command": "\"C:\\Program Files\\Sync\\sync.exe\" --background",
+      "target": "C:\\Program Files\\Sync\\sync.exe",
+      "publisher": {
+        "publisher": "signed",
+        "signer": "Sync Ltd",
+        "catalog_signed": false
+      },
+      "state": {
+        "state": "approval",
+        "approval": {
+          "status": "enabled"
+        }
+      },
+      "risk": "review",
+      "report_only": false,
+      "report_only_reason": null,
+      "how_to_change": null,
+      "notes": []
+    },
+    {
+      "id": "run:user:native:Paused",
+      "kind": "run",
+      "scope": "user",
+      "name": "Paused",
+      "command": "C:\\Paused\\paused.exe",
+      "target": "C:\\Paused\\paused.exe",
+      "publisher": {
+        "publisher": "not-signed"
+      },
+      "state": {
+        "state": "approval",
+        "approval": {
+          "status": "disabled",
+          "disabled_at": 133000000000000000
+        }
+      },
+      "risk": "review",
+      "report_only": false,
+      "report_only_reason": null,
+      "how_to_change": null,
+      "notes": []
+    },
+    {
+      "id": "run:machine:native:Vendor Tray",
+      "kind": "run",
+      "scope": "machine",
+      "name": "Vendor Tray",
+      "command": "C:\\Vendor\\tray.exe",
+      "target": "C:\\Vendor\\tray.exe",
+      "publisher": {
+        "publisher": "not-signed"
+      },
+      "state": {
+        "state": "approval",
+        "approval": {
+          "status": "not-set"
+        }
+      },
+      "risk": "advanced",
+      "report_only": true,
+      "report_only_reason": {
+        "id": "startup-report-only-machine-scope",
+        "args": {}
+      },
+      "how_to_change": {
+        "id": "startup-how-settings-startup-apps",
+        "args": {}
+      },
+      "notes": []
+    },
+    {
+      "id": "service:VendorSvc",
+      "kind": "service",
+      "scope": "machine",
+      "name": "VendorSvc display",
+      "command": "C:\\Vendor\\svc.exe",
+      "target": "C:\\Vendor\\svc.exe",
+      "publisher": {
+        "publisher": "not-signed"
+      },
+      "state": {
+        "state": "service",
+        "start": {
+          "start_type": "auto",
+          "delayed_auto_start": false
+        },
+        "running": "stopped"
+      },
+      "risk": "advanced",
+      "report_only": false,
+      "report_only_reason": null,
+      "how_to_change": null,
+      "notes": []
+    },
+    {
+      "id": "task:\\Vendor\\Updater",
+      "kind": "task",
+      "scope": "machine",
+      "name": "\\Vendor\\Updater",
+      "command": "C:\\Vendor\\update.exe",
+      "target": "C:\\Vendor\\update.exe",
+      "publisher": {
+        "publisher": "not-signed"
+      },
+      "state": {
+        "state": "task",
+        "task_state": "enabled",
+        "hidden": false
+      },
+      "risk": "review",
+      "report_only": false,
+      "report_only_reason": null,
+      "how_to_change": null,
+      "notes": []
+    }
+  ],
+  "limitations": [
+    {
+      "what": {
+        "id": "startup-list-may-be-incomplete",
+        "args": {}
+      },
+      "why": {
+        "id": "startup-list-incomplete-why",
+        "args": {}
+      },
+      "how_to_enable": null,
+      "severity": "partial"
+    },
+    {
+      "what": {
+        "id": "startup-limit-boot-events",
+        "args": {}
+      },
+      "why": {
+        "id": "limitation-needs-admin-why",
+        "args": {}
+      },
+      "how_to_enable": {
+        "id": "limitation-run-elevated-how",
+        "args": {}
+      },
+      "severity": "unavailable"
+    }
+  ],
+  "boot_history": {
+    "boots": [
+      {
+        "time": 60,
+        "boot_time_ms": 31000,
+        "main_path_ms": 15500,
+        "post_boot_ms": 15500
+      },
+      {
+        "time": 50,
+        "boot_time_ms": 29000,
+        "main_path_ms": 14500,
+        "post_boot_ms": 14500
+      },
+      {
+        "time": 40,
+        "boot_time_ms": 30000,
+        "main_path_ms": 15000,
+        "post_boot_ms": 15000
+      },
+      {
+        "time": 30,
+        "boot_time_ms": 42000,
+        "main_path_ms": 21000,
+        "post_boot_ms": 21000
+      },
+      {
+        "time": 20,
+        "boot_time_ms": 40000,
+        "main_path_ms": 20000,
+        "post_boot_ms": 20000
+      },
+      {
+        "time": 10,
+        "boot_time_ms": 41000,
+        "main_path_ms": 20500,
+        "post_boot_ms": 20500
+      }
+    ],
+    "slow_items": [
+      {
+        "time": 30,
+        "event_id": 103,
+        "kind": "service",
+        "name": "VendorSvc",
+        "friendly_name": "Vendor service",
+        "degradation_ms": 2500
+      }
+    ]
+  },
+  "boot_comparison": {
+    "result": "changed",
+    "before_median_ms": 41000,
+    "after_median_ms": 30000,
+    "difference_ms": -11000,
+    "threshold_ms": 4100
+  }
+}

@@ -1,0 +1,231 @@
+---
+source: crates/candor-core/tests/p3_disks.rs
+assertion_line: 417
+expression: disk_report
+---
+{
+  "schema_version": 1,
+  "taken_at": 133800000000000000,
+  "drives": [
+    {
+      "drive": 0,
+      "model": "Fake drive 0",
+      "bus": {
+        "bus": "nvme"
+      },
+      "media": {
+        "answer": "answered",
+        "value": "ssd"
+      },
+      "trim_supported": {
+        "answer": "answered",
+        "value": true
+      },
+      "size_bytes": 1000000000,
+      "volume_letters": [
+        "W:"
+      ],
+      "nvme": {
+        "state": "available",
+        "value": {
+          "critical_warning_raw": 4,
+          "critical_warnings": [
+            "reliability-degraded"
+          ],
+          "composite_temperature_celsius": null,
+          "available_spare_percent": 80,
+          "available_spare_threshold_percent": 10,
+          "percentage_used": 104,
+          "bytes_read": 512000,
+          "bytes_written": 1024000,
+          "power_cycles": 3,
+          "power_on_hours": 4,
+          "unsafe_shutdowns": 5,
+          "media_errors": 7,
+          "error_log_entries": 9,
+          "warning_temperature_minutes": 12,
+          "critical_temperature_minutes": 1
+        }
+      },
+      "temperatures": {
+        "state": "available",
+        "value": [
+          {
+            "index": 0,
+            "celsius": 41,
+            "over_threshold_celsius": 84,
+            "under_threshold_celsius": null
+          }
+        ]
+      },
+      "smart": {
+        "state": "not-applicable"
+      }
+    },
+    {
+      "drive": 1,
+      "model": "Fake drive 1",
+      "bus": {
+        "bus": "sata"
+      },
+      "media": {
+        "answer": "answered",
+        "value": "hdd"
+      },
+      "trim_supported": {
+        "answer": "answered",
+        "value": false
+      },
+      "size_bytes": 1000000000,
+      "volume_letters": [
+        "X:"
+      ],
+      "nvme": {
+        "state": "not-applicable"
+      },
+      "temperatures": {
+        "state": "not-available",
+        "value": {
+          "os_code": null
+        }
+      },
+      "smart": {
+        "state": "needs-admin"
+      }
+    },
+    {
+      "drive": 2,
+      "model": "Fake drive 2",
+      "bus": {
+        "bus": "usb"
+      },
+      "media": {
+        "answer": "not-supported",
+        "value": {
+          "os_code": 1
+        }
+      },
+      "trim_supported": {
+        "answer": "answered",
+        "value": false
+      },
+      "size_bytes": 1000000000,
+      "volume_letters": [
+        "Y:"
+      ],
+      "nvme": {
+        "state": "not-applicable"
+      },
+      "temperatures": {
+        "state": "not-available",
+        "value": {
+          "os_code": null
+        }
+      },
+      "smart": {
+        "state": "not-applicable"
+      }
+    }
+  ],
+  "volumes": [
+    {
+      "volume_id": "vol-w",
+      "mount_points": [
+        "W:\\"
+      ],
+      "letter": "W",
+      "file_system": "NTFS",
+      "media": "fixed",
+      "free_bytes": 400000,
+      "total_bytes": 1000000,
+      "trend": {
+        "state": "days-until-full",
+        "days": 21.0,
+        "bytes_per_day": -20000.0,
+        "r_squared": 1.0
+      }
+    },
+    {
+      "volume_id": "vol-x",
+      "mount_points": [
+        "X:\\"
+      ],
+      "letter": "X",
+      "file_system": "NTFS",
+      "media": "fixed",
+      "free_bytes": 400000,
+      "total_bytes": 1000000,
+      "trend": {
+        "state": "not-enough-data",
+        "samples": 0,
+        "span_days": 0.0
+      }
+    },
+    {
+      "volume_id": "vol-y",
+      "mount_points": [
+        "Y:\\"
+      ],
+      "letter": "Y",
+      "file_system": "FAT32",
+      "media": "removable",
+      "free_bytes": 400000,
+      "total_bytes": 1000000,
+      "trend": {
+        "state": "not-enough-data",
+        "samples": 0,
+        "span_days": 0.0
+      }
+    }
+  ],
+  "os_trim": {
+    "setting": {
+      "ntfs": "disabled",
+      "refs": "enabled"
+    },
+    "note": {
+      "id": "disks-trim-disabled-note",
+      "args": {}
+    }
+  },
+  "battery": {
+    "state": "batteries",
+    "ac_line": "offline",
+    "batteries": [
+      {
+        "index": 0,
+        "designed_capacity": 57000,
+        "full_charged_capacity": 45600,
+        "relative_units": false,
+        "cycle_count": 312,
+        "chemistry": "LION",
+        "wear": {
+          "state": "known",
+          "percent": 20.0
+        }
+      }
+    ]
+  },
+  "bitlocker": {
+    "state": "volumes",
+    "volumes": [
+      {
+        "volume": "C:",
+        "conversion": "Fully Encrypted",
+        "percentage_encrypted": "100.0%",
+        "encryption_method": "XTS-AES 128",
+        "protection": "on",
+        "lock": "Unlocked"
+      },
+      {
+        "volume": "D:",
+        "conversion": "Fully Decrypted",
+        "percentage_encrypted": "0.0%",
+        "encryption_method": "None",
+        "protection": "off",
+        "lock": "Unlocked"
+      }
+    ]
+  },
+  "limitations": []
+}

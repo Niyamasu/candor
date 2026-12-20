@@ -1,0 +1,270 @@
+---
+source: crates/candor-core/tests/p3_software.rs
+assertion_line: 365
+expression: report
+---
+{
+  "schema_version": 1,
+  "taken_at": 133800000000000000,
+  "program_count": 6,
+  "reported_total_bytes": 2097152,
+  "measured_total_bytes": 8000,
+  "unmeasured_count": 5,
+  "hidden": {
+    "system_components": 1,
+    "child_entries": 1,
+    "unnamed": 1,
+    "frameworks": 1,
+    "msi_cross_checked": 1
+  },
+  "programs": [
+    {
+      "id": "uninstall/hklm/native/FakeEditor",
+      "name": "Fake Editor",
+      "publisher": "Fake Corp",
+      "version": "1.2",
+      "source": {
+        "source": "registry",
+        "hive": "local-machine",
+        "view": "native",
+        "key_name": "FakeEditor"
+      },
+      "product_code": null,
+      "install_location": "Z:\\FakeRoot\\Program Files\\Fake Editor",
+      "install_date": {
+        "state": "date",
+        "year": 2024,
+        "month": 1,
+        "day": 15,
+        "meaning": "installed"
+      },
+      "reported_size": {
+        "state": "reported",
+        "raw": 2048,
+        "bytes": 2097152,
+        "unit": "kibibytes-unverified"
+      },
+      "measured_size": {
+        "state": "measured",
+        "logical_bytes": 8000,
+        "allocated_bytes": 8000,
+        "complete": true
+      },
+      "last_use": {
+        "state": "approximate",
+        "last_run": 133799999999999990,
+        "run_count": 7
+      },
+      "uninstall": {
+        "route": "command",
+        "command": {
+          "kind": "program",
+          "program": "Z:\\FakeRoot\\Program Files\\Fake Editor\\unins000.exe",
+          "arguments": [
+            47,
+            83,
+            73,
+            76,
+            69,
+            78,
+            84
+          ]
+        }
+      }
+    },
+    {
+      "id": "msi/{AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE}",
+      "name": "Fake Msi Only",
+      "publisher": null,
+      "version": null,
+      "source": {
+        "source": "msi",
+        "context": "user-unmanaged"
+      },
+      "product_code": "{AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE}",
+      "install_location": null,
+      "install_date": {
+        "state": "not-recorded"
+      },
+      "reported_size": {
+        "state": "not-reported"
+      },
+      "measured_size": {
+        "state": "unknown",
+        "reason": "no-location"
+      },
+      "last_use": {
+        "state": "unknown"
+      },
+      "uninstall": {
+        "route": "command",
+        "command": {
+          "kind": "msi",
+          "product_code": "{AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE}"
+        }
+      }
+    },
+    {
+      "id": "appx/Fake.Photos_8wekyb3d8bbwe",
+      "name": "Fake Photos",
+      "publisher": "CN=Fake",
+      "version": null,
+      "source": {
+        "source": "appx",
+        "family_name": "Fake.Photos_8wekyb3d8bbwe",
+        "full_name": "Fake.Photos_1.0.0.0_x64__8wekyb3d8bbwe"
+      },
+      "product_code": null,
+      "install_location": null,
+      "install_date": {
+        "state": "not-recorded"
+      },
+      "reported_size": {
+        "state": "not-reported"
+      },
+      "measured_size": {
+        "state": "unknown",
+        "reason": "no-location"
+      },
+      "last_use": {
+        "state": "approximate",
+        "last_run": 133799999999999950,
+        "run_count": 1
+      },
+      "uninstall": {
+        "route": "open-settings-apps"
+      }
+    },
+    {
+      "id": "uninstall/hklm/wow6432/{11111111-2222-3333-4444-555555555555}",
+      "name": "Fake Runtime",
+      "publisher": null,
+      "version": null,
+      "source": {
+        "source": "registry",
+        "hive": "local-machine",
+        "view": "wow6432",
+        "key_name": "{11111111-2222-3333-4444-555555555555}"
+      },
+      "product_code": "{11111111-2222-3333-4444-555555555555}",
+      "install_location": null,
+      "install_date": {
+        "state": "date",
+        "year": 2023,
+        "month": 3,
+        "day": 1,
+        "meaning": "last-servicing"
+      },
+      "reported_size": {
+        "state": "not-reported"
+      },
+      "measured_size": {
+        "state": "unknown",
+        "reason": "no-location"
+      },
+      "last_use": {
+        "state": "unknown"
+      },
+      "uninstall": {
+        "route": "command",
+        "command": {
+          "kind": "msi",
+          "product_code": "{11111111-2222-3333-4444-555555555555}"
+        }
+      }
+    },
+    {
+      "id": "uninstall/hkcu/native/Scripted",
+      "name": "Script Tool",
+      "publisher": null,
+      "version": null,
+      "source": {
+        "source": "registry",
+        "hive": "current-user",
+        "view": "native",
+        "key_name": "Scripted"
+      },
+      "product_code": null,
+      "install_location": null,
+      "install_date": {
+        "state": "not-recorded"
+      },
+      "reported_size": {
+        "state": "not-reported"
+      },
+      "measured_size": {
+        "state": "unknown",
+        "reason": "no-location"
+      },
+      "last_use": {
+        "state": "unknown"
+      },
+      "uninstall": {
+        "route": "unavailable",
+        "reason": "script-host"
+      }
+    },
+    {
+      "id": "uninstall/hkcu/native/UserTool",
+      "name": "User Tool",
+      "publisher": null,
+      "version": null,
+      "source": {
+        "source": "registry",
+        "hive": "current-user",
+        "view": "native",
+        "key_name": "UserTool"
+      },
+      "product_code": null,
+      "install_location": null,
+      "install_date": {
+        "state": "unparsed",
+        "raw": "2024-01-01"
+      },
+      "reported_size": {
+        "state": "not-reported"
+      },
+      "measured_size": {
+        "state": "unknown",
+        "reason": "no-location"
+      },
+      "last_use": {
+        "state": "unknown"
+      },
+      "uninstall": {
+        "route": "command",
+        "command": {
+          "kind": "program",
+          "program": "Z:\\FakeRoot\\Users\\me\\AppData\\Local\\Programs\\Tool\\uninstall.exe",
+          "arguments": [
+            47,
+            83
+          ]
+        }
+      }
+    }
+  ],
+  "last_use_note": {
+    "id": "software-last-use-note",
+    "args": {}
+  },
+  "limitations": [
+    {
+      "what": {
+        "id": "software-user-assist-unreadable",
+        "args": {
+          "count": {
+            "type": "unsigned",
+            "value": 1
+          }
+        }
+      },
+      "why": {
+        "id": "software-user-assist-unreadable-why",
+        "args": {}
+      },
+      "how_to_enable": null,
+      "severity": "info"
+    }
+  ]
+}

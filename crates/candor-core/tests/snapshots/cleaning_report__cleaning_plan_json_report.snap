@@ -1,0 +1,522 @@
+---
+source: crates/candor-core/tests/cleaning_report.rs
+expression: json
+---
+{
+  "schema_version": 1,
+  "report_kind": "cleanup-plan",
+  "plan_schema_version": 1,
+  "plan_hash": "17f4fc4c7d25442126254c756f62f884354fc28801dc8dc1248d9aaa5be4e91a",
+  "plan_id": "test-plan",
+  "created_at": 8640000000000000,
+  "items": [
+    {
+      "id": 0,
+      "path": "D:\\v\\Users\\me\\AppData\\Local\\Temp\\old.tmp",
+      "file_key": null,
+      "kind": "file",
+      "logical_size": 4096,
+      "allocated_size": 4096,
+      "last_write": 8614080000000000,
+      "link_count": 1,
+      "reason": {
+        "id": "plan-reason-old-file",
+        "args": {
+          "bytes": {
+            "type": "unsigned",
+            "value": 4096
+          },
+          "days": {
+            "type": "unsigned",
+            "value": 30
+          },
+          "marker": {
+            "type": "text",
+            "value": ""
+          },
+          "rule": {
+            "type": "text",
+            "value": "test.temp"
+          },
+          "title": {
+            "type": "text",
+            "value": "rules-t-title"
+          }
+        }
+      },
+      "risk": "safe",
+      "action": {
+        "kind": "quarantine"
+      },
+      "rule": {
+        "rule_id": "test.temp",
+        "rule_version": "1.0.0",
+        "ruleset_id": "candor.test",
+        "ruleset_version": "1.0.0",
+        "ruleset_hash": [
+          132,
+          250,
+          205,
+          62,
+          59,
+          192,
+          80,
+          12,
+          253,
+          137,
+          242,
+          195,
+          136,
+          76,
+          255,
+          199,
+          129,
+          64,
+          227,
+          250,
+          218,
+          143,
+          136,
+          234,
+          19,
+          85,
+          231,
+          51,
+          40,
+          120,
+          83,
+          210
+        ]
+      },
+      "cloud_warning": null,
+      "preselected": true
+    },
+    {
+      "id": 1,
+      "path": "D:\\v\\Users\\me\\Downloads\\setup.tmp",
+      "file_key": null,
+      "kind": "file",
+      "logical_size": 2048,
+      "allocated_size": 2048,
+      "last_write": 8562240000000000,
+      "link_count": 1,
+      "reason": {
+        "id": "plan-reason-file",
+        "args": {
+          "bytes": {
+            "type": "unsigned",
+            "value": 2048
+          },
+          "days": {
+            "type": "unsigned",
+            "value": 90
+          },
+          "marker": {
+            "type": "text",
+            "value": ""
+          },
+          "rule": {
+            "type": "text",
+            "value": "test.downloads"
+          },
+          "title": {
+            "type": "text",
+            "value": "rules-t-title"
+          }
+        }
+      },
+      "risk": "review",
+      "action": {
+        "kind": "recycle"
+      },
+      "rule": {
+        "rule_id": "test.downloads",
+        "rule_version": "1.0.0",
+        "ruleset_id": "candor.test",
+        "ruleset_version": "1.0.0",
+        "ruleset_hash": [
+          132,
+          250,
+          205,
+          62,
+          59,
+          192,
+          80,
+          12,
+          253,
+          137,
+          242,
+          195,
+          136,
+          76,
+          255,
+          199,
+          129,
+          64,
+          227,
+          250,
+          218,
+          143,
+          136,
+          234,
+          19,
+          85,
+          231,
+          51,
+          40,
+          120,
+          83,
+          210
+        ]
+      },
+      "cloud_warning": {
+        "name": "OneDrive"
+      },
+      "preselected": false
+    },
+    {
+      "id": 2,
+      "path": "D:\\v\\Windows\\System32\\Dism.exe",
+      "file_key": null,
+      "kind": "mechanism",
+      "logical_size": 0,
+      "allocated_size": 0,
+      "last_write": null,
+      "link_count": 0,
+      "reason": {
+        "id": "plan-reason-os-mechanism",
+        "args": {
+          "bytes": {
+            "type": "unsigned",
+            "value": 0
+          },
+          "days": {
+            "type": "unsigned",
+            "value": 0
+          },
+          "marker": {
+            "type": "text",
+            "value": ""
+          },
+          "rule": {
+            "type": "text",
+            "value": "test.dism"
+          },
+          "title": {
+            "type": "text",
+            "value": "rules-t-title"
+          }
+        }
+      },
+      "risk": "advanced",
+      "action": {
+        "kind": "os-mechanism",
+        "command": {
+          "program": "dism",
+          "args": [
+            {
+              "Windows": [
+                47,
+                79,
+                110,
+                108,
+                105,
+                110,
+                101
+              ]
+            },
+            {
+              "Windows": [
+                47,
+                67,
+                108,
+                101,
+                97,
+                110,
+                117,
+                112,
+                45,
+                73,
+                109,
+                97,
+                103,
+                101
+              ]
+            },
+            {
+              "Windows": [
+                47,
+                83,
+                116,
+                97,
+                114,
+                116,
+                67,
+                111,
+                109,
+                112,
+                111,
+                110,
+                101,
+                110,
+                116,
+                67,
+                108,
+                101,
+                97,
+                110,
+                117,
+                112
+              ]
+            }
+          ]
+        },
+        "dry_run": {
+          "program": "dism",
+          "args": [
+            {
+              "Windows": [
+                47,
+                79,
+                110,
+                108,
+                105,
+                110,
+                101
+              ]
+            },
+            {
+              "Windows": [
+                47,
+                67,
+                108,
+                101,
+                97,
+                110,
+                117,
+                112,
+                45,
+                73,
+                109,
+                97,
+                103,
+                101
+              ]
+            },
+            {
+              "Windows": [
+                47,
+                65,
+                110,
+                97,
+                108,
+                121,
+                122,
+                101,
+                67,
+                111,
+                109,
+                112,
+                111,
+                110,
+                101,
+                110,
+                116,
+                83,
+                116,
+                111,
+                114,
+                101
+              ]
+            }
+          ]
+        },
+        "needs_admin": true
+      },
+      "rule": {
+        "rule_id": "test.dism",
+        "rule_version": "1.0.0",
+        "ruleset_id": "candor.test",
+        "ruleset_version": "1.0.0",
+        "ruleset_hash": [
+          132,
+          250,
+          205,
+          62,
+          59,
+          192,
+          80,
+          12,
+          253,
+          137,
+          242,
+          195,
+          136,
+          76,
+          255,
+          199,
+          129,
+          64,
+          227,
+          250,
+          218,
+          143,
+          136,
+          234,
+          19,
+          85,
+          231,
+          51,
+          40,
+          120,
+          83,
+          210
+        ]
+      },
+      "cloud_warning": null,
+      "preselected": false
+    },
+    {
+      "id": 3,
+      "path": "D:\\v\\Windows\\Installer\\a.msp",
+      "file_key": null,
+      "kind": "file",
+      "logical_size": 9000,
+      "allocated_size": 9000,
+      "last_write": 8294400000000000,
+      "link_count": 1,
+      "reason": {
+        "id": "plan-reason-report-only",
+        "args": {
+          "bytes": {
+            "type": "unsigned",
+            "value": 9000
+          },
+          "days": {
+            "type": "unsigned",
+            "value": 400
+          },
+          "marker": {
+            "type": "text",
+            "value": ""
+          },
+          "rule": {
+            "type": "text",
+            "value": "test.installer"
+          },
+          "title": {
+            "type": "text",
+            "value": "rules-t-title"
+          }
+        }
+      },
+      "risk": "review",
+      "action": {
+        "kind": "report-only"
+      },
+      "rule": {
+        "rule_id": "test.installer",
+        "rule_version": "1.0.0",
+        "ruleset_id": "candor.test",
+        "ruleset_version": "1.0.0",
+        "ruleset_hash": [
+          132,
+          250,
+          205,
+          62,
+          59,
+          192,
+          80,
+          12,
+          253,
+          137,
+          242,
+          195,
+          136,
+          76,
+          255,
+          199,
+          129,
+          64,
+          227,
+          250,
+          218,
+          143,
+          136,
+          234,
+          19,
+          85,
+          231,
+          51,
+          40,
+          120,
+          83,
+          210
+        ]
+      },
+      "cloud_warning": null,
+      "preselected": false
+    }
+  ],
+  "skipped": [
+    {
+      "path": "D:\\v\\Users\\me\\AppData\\Local\\Temp\\cloud.tmp",
+      "rule_id": "test.temp",
+      "reason": "cloud-placeholder"
+    },
+    {
+      "path": "D:\\v\\Users\\me\\AppData\\Local\\Temp\\held.tmp",
+      "rule_id": "test.temp",
+      "reason": "in-use"
+    }
+  ],
+  "totals": {
+    "items": [
+      1,
+      1,
+      1
+    ],
+    "allocated_bytes": [
+      4096,
+      2048,
+      0
+    ],
+    "quarantine_bytes_freed_only_after_purge": 4096
+  },
+  "limitations": [
+    {
+      "what": {
+        "id": "plan-limitation-folder-unreadable",
+        "args": {
+          "path": {
+            "type": "text",
+            "value": "D:\\v\\Users\\me\\AppData\\Local\\Temp\\locked"
+          }
+        }
+      },
+      "why": {
+        "id": "error-os",
+        "args": {
+          "kind": {
+            "type": "text",
+            "value": "access-denied"
+          },
+          "operation": {
+            "type": "text",
+            "value": "read-directory"
+          },
+          "target": {
+            "type": "text",
+            "value": "D:\\v\\Users\\me\\AppData\\Local\\Temp\\locked"
+          },
+          "target_kind": {
+            "type": "text",
+            "value": "path"
+          }
+        }
+      },
+      "how_to_enable": null,
+      "severity": "partial"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+Criptografia de Unidade de Disco BitLocker:
+Ferramenta de Configura??o vers?o 10.0.26100
+Copyright (C) 2013 Microsoft Corporation. Todos os direitos reservados.
+
+ERRO: uma tentativa de acessar um recurso obrigat?rio foi negada.
+
+Verifique se voc? tem direitos administrativos no computador.
