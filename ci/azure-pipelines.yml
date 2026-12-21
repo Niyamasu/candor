@@ -31,13 +31,30 @@
 #   real DISM and Disk Cleanup runs and the share-deletion and powercfg checks, which change
 #   the machine and therefore never run on a developer PC or a shared agent.
 #
-# No secrets, service connections or variable groups are used. The pipeline runs only when
-# something under Candor/ changes.
+# Tool versions: the Rust channel, components and targets come from Candor/rust-toolchain.toml,
+# Node.js from Candor/.nvmrc, and the cargo tools, the fuzz nightly, cargo-fuzz and the fuzz
+# image from Candor/ci/tools.toml. Every Windows job installs its cargo tools through
+# Candor/scripts/Install-Prerequisites.ps1 -Only <tools> -Install -Yes, which installs exactly
+# the pinned versions (cargo install --locked <tool> --version <version>); ci/tools.toml is part
+# of the cargo-home cache key, so changing a pin replaces the cached binary.
+#
+# No service connections or variable groups are used. The only secrets are optional: the
+# release job signs only when the pipeline defines CANDOR_SIGN_COMMAND (a secret variable with
+# the signing command, %1 where the file goes; docs/RELEASE.md "Signing") and, optionally,
+# CANDOR_SIGNTOOL (the path of signtool.exe; found under Windows Kits when not set). The job
+# puts that signtool's folder on the PATH, so the command may start with a bare "signtool".
+# Without them the release is built UNSIGNED, the default.
+#
+# The pipeline runs when something under Candor/ changes, and on a pushed tag candor-v<version>
+# (the release job runs only then or on a manual run; the tag must equal the Cargo.toml version).
 
 trigger:
   branches:
     include:
       - "*"
+  tags:
+    include:
+      - candor-v*
   paths:
     include:
       - Candor/**
@@ -72,7 +89,7 @@ jobs:
   - job: lint
     displayName: Windows - format, structure, clippy, docs and rule schemas
     pool:
-      vmImage: windows-latest
+      vmImage: windows-2025-vs2026
     timeoutInMinutes: 50
     variables:
       CARGO_TOOLS: ""
@@ -83,7 +100,7 @@ jobs:
       - task: Cache@2
         displayName: Cache cargo home
         inputs:
-          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/ci/tools.toml | Candor/Cargo.lock'
           restoreKeys: |
             cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml
           path: $(Pipeline.Workspace)/cargo-home
@@ -101,17 +118,17 @@ jobs:
           $env:PATH = "$env:CARGO_HOME\bin;$env:PATH"
           if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
             Invoke-WebRequest https://win.rustup.rs/x86_64 -OutFile "$env:AGENT_TEMPDIRECTORY\rustup-init.exe"
-            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none
+            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none --default-host x86_64-pc-windows-msvc
           }
           # Installs the channel and components named in Candor/rust-toolchain.toml.
           rustup toolchain install
           rustup show active-toolchain
-          foreach ($tool in $env:CARGO_TOOLS.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
-            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
-              cargo install --locked $tool
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            }
-          }
+          # The MSVC host check, plus this job's cargo tools at the versions in ci/tools.toml.
+          # Quoted, so an unset CARGO_TOOLS (an agent may not export an empty variable) gives no tools.
+          $cargoTools = @("$env:CARGO_TOOLS" -split '\s+' | Where-Object { $_.Length -gt 0 })
+          $prerequisites = @('rust-host') + $cargoTools
+          & ./scripts/Install-Prerequisites.ps1 -Only $prerequisites -Install -Yes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Write-Host "##vso[task.prependpath]$env:CARGO_HOME\bin"
         workingDirectory: Candor
         displayName: Install the pinned Rust toolchain and cargo tools
@@ -143,7 +160,7 @@ jobs:
   - job: test
     displayName: Windows - all gates (cargo xtask ci) and budget
     pool:
-      vmImage: windows-latest
+      vmImage: windows-2025-vs2026
     timeoutInMinutes: 50
     variables:
       CARGO_TOOLS: cargo-nextest cargo-deny
@@ -156,7 +173,7 @@ jobs:
       - task: Cache@2
         displayName: Cache cargo home
         inputs:
-          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/ci/tools.toml | Candor/Cargo.lock'
           restoreKeys: |
             cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml
           path: $(Pipeline.Workspace)/cargo-home
@@ -174,17 +191,17 @@ jobs:
           $env:PATH = "$env:CARGO_HOME\bin;$env:PATH"
           if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
             Invoke-WebRequest https://win.rustup.rs/x86_64 -OutFile "$env:AGENT_TEMPDIRECTORY\rustup-init.exe"
-            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none
+            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none --default-host x86_64-pc-windows-msvc
           }
           # Installs the channel and components named in Candor/rust-toolchain.toml.
           rustup toolchain install
           rustup show active-toolchain
-          foreach ($tool in $env:CARGO_TOOLS.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
-            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
-              cargo install --locked $tool
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            }
-          }
+          # The MSVC host check, plus this job's cargo tools at the versions in ci/tools.toml.
+          # Quoted, so an unset CARGO_TOOLS (an agent may not export an empty variable) gives no tools.
+          $cargoTools = @("$env:CARGO_TOOLS" -split '\s+' | Where-Object { $_.Length -gt 0 })
+          $prerequisites = @('rust-host') + $cargoTools
+          & ./scripts/Install-Prerequisites.ps1 -Only $prerequisites -Install -Yes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Write-Host "##vso[task.prependpath]$env:CARGO_HOME\bin"
         workingDirectory: Candor
         displayName: Install the pinned Rust toolchain and cargo tools
@@ -239,7 +256,7 @@ jobs:
   - job: deny
     displayName: Windows - dependency policy (cargo deny)
     pool:
-      vmImage: windows-latest
+      vmImage: windows-2025-vs2026
     timeoutInMinutes: 30
     variables:
       CARGO_TOOLS: cargo-deny
@@ -250,7 +267,7 @@ jobs:
       - task: Cache@2
         displayName: Cache cargo home
         inputs:
-          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/ci/tools.toml | Candor/Cargo.lock'
           restoreKeys: |
             cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml
           path: $(Pipeline.Workspace)/cargo-home
@@ -268,17 +285,17 @@ jobs:
           $env:PATH = "$env:CARGO_HOME\bin;$env:PATH"
           if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
             Invoke-WebRequest https://win.rustup.rs/x86_64 -OutFile "$env:AGENT_TEMPDIRECTORY\rustup-init.exe"
-            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none
+            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none --default-host x86_64-pc-windows-msvc
           }
           # Installs the channel and components named in Candor/rust-toolchain.toml.
           rustup toolchain install
           rustup show active-toolchain
-          foreach ($tool in $env:CARGO_TOOLS.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
-            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
-              cargo install --locked $tool
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            }
-          }
+          # The MSVC host check, plus this job's cargo tools at the versions in ci/tools.toml.
+          # Quoted, so an unset CARGO_TOOLS (an agent may not export an empty variable) gives no tools.
+          $cargoTools = @("$env:CARGO_TOOLS" -split '\s+' | Where-Object { $_.Length -gt 0 })
+          $prerequisites = @('rust-host') + $cargoTools
+          & ./scripts/Install-Prerequisites.ps1 -Only $prerequisites -Install -Yes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Write-Host "##vso[task.prependpath]$env:CARGO_HOME\bin"
         workingDirectory: Candor
         displayName: Install the pinned Rust toolchain and cargo tools
@@ -296,7 +313,7 @@ jobs:
   - job: gui
     displayName: Windows - GUI (frontend gate, candor-gui tests, offline check)
     pool:
-      vmImage: windows-latest
+      vmImage: windows-2025-vs2026
     timeoutInMinutes: 60
     variables:
       CARGO_TOOLS: cargo-nextest
@@ -307,7 +324,7 @@ jobs:
       - task: Cache@2
         displayName: Cache cargo home
         inputs:
-          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/ci/tools.toml | Candor/Cargo.lock'
           restoreKeys: |
             cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml
           path: $(Pipeline.Workspace)/cargo-home
@@ -320,26 +337,33 @@ jobs:
             target | "$(System.JobName)" | Candor/rust-toolchain.toml
           path: $(Pipeline.Workspace)/target
 
+      - pwsh: |
+          $nodeVersion = (Get-Content -TotalCount 1 .nvmrc).Trim()
+          Write-Host "Pinned Node.js: $nodeVersion"
+          Write-Host "##vso[task.setvariable variable=NODE_VERSION]$nodeVersion"
+        workingDirectory: Candor
+        displayName: Read the pinned Node.js version (.nvmrc)
+
       - task: NodeTool@0
-        displayName: Install Node.js 22 LTS
+        displayName: Install the pinned Node.js (.nvmrc)
         inputs:
-          versionSpec: '22.x'
+          versionSpec: $(NODE_VERSION)
 
       - pwsh: |
           $ErrorActionPreference = 'Stop'
           $env:PATH = "$env:CARGO_HOME\bin;$env:PATH"
           if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
             Invoke-WebRequest https://win.rustup.rs/x86_64 -OutFile "$env:AGENT_TEMPDIRECTORY\rustup-init.exe"
-            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none
+            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none --default-host x86_64-pc-windows-msvc
           }
           rustup toolchain install
           rustup show active-toolchain
-          foreach ($tool in $env:CARGO_TOOLS.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
-            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
-              cargo install --locked $tool
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            }
-          }
+          # The MSVC host check, plus this job's cargo tools at the versions in ci/tools.toml.
+          # Quoted, so an unset CARGO_TOOLS (an agent may not export an empty variable) gives no tools.
+          $cargoTools = @("$env:CARGO_TOOLS" -split '\s+' | Where-Object { $_.Length -gt 0 })
+          $prerequisites = @('rust-host') + $cargoTools
+          & ./scripts/Install-Prerequisites.ps1 -Only $prerequisites -Install -Yes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Write-Host "##vso[task.prependpath]$env:CARGO_HOME\bin"
         workingDirectory: Candor
         displayName: Install the pinned Rust toolchain and cargo tools
@@ -366,8 +390,11 @@ jobs:
         workingDirectory: Candor
         displayName: candor-gui clippy, tests and the no-updater check
 
-      # The plan's gui job ends with an unsigned `tauri build` (PLAN.md "CI"): the same NSIS
-      # build the release job runs, with no signing configuration, so a broken bundle fails here.
+      # The plan's gui job ends with an unsigned `tauri build` (PLAN.md "CI"). It checks the base
+      # NSIS bundle only (tauri.conf.json as committed): the release job's `cargo xtask release`
+      # adds the sidecars (bundle.externalBin: candor.exe, candor-elevated.exe), the license files
+      # (bundle.resources) and, when signing, the sign command through `tauri build --config`, so a
+      # broken sidecar or licenses bundle is first caught in the release job.
       - pwsh: |
           Push-Location crates/candor-gui
           node frontend/node_modules/@tauri-apps/cli/tauri.js build --bundles nsis -- --locked
@@ -379,16 +406,20 @@ jobs:
 
   # Phase 5: the release. Builds the NSIS current-user installer, the portable zip with
   # portable.marker, VERSIONINFO, SBOMs, the license report and SHA-256 hashes
-  # (cargo xtask release, docs/RELEASE.md). Signing runs only when the user's signing command
-  # is configured (CANDOR_SIGN_COMMAND, a secret variable); signtool verify /pa, the silent
-  # install and uninstall and the firewall start-up check (no network at start-up) belong to
-  # the release VM job, listed in PROGRESS.md.
+  # (cargo xtask release, docs/RELEASE.md). Signing runs only when the pipeline defines the
+  # secret variable CANDOR_SIGN_COMMAND (and optionally CANDOR_SIGNTOOL); otherwise the release
+  # is UNSIGNED, the default, and the run logs a warning. When signing, xtask itself runs
+  # `signtool verify /pa` on the three executables and the installer; the release VM job
+  # (listed in PROGRESS.md) repeats that check on a clean machine and adds the silent install
+  # and uninstall and the firewall start-up check (no network at start-up).
+  # The job restores no build-output cache: every release compiles from an empty target
+  # directory, so nothing built by another job or an older run can reach the artifacts.
   - job: release
     displayName: Windows - release artifacts (installer, portable zip, hashes, licenses, SBOM)
     dependsOn: [lint, test, deny, gui]
-    condition: and(succeeded(), or(eq(variables['Build.Reason'], 'Manual'), startsWith(variables['Build.SourceBranch'], 'refs/tags/')))
+    condition: and(succeeded(), or(eq(variables['Build.Reason'], 'Manual'), startsWith(variables['Build.SourceBranch'], 'refs/tags/candor-v')))
     pool:
-      vmImage: windows-latest
+      vmImage: windows-2025-vs2026
     timeoutInMinutes: 90
     variables:
       CARGO_TOOLS: cargo-about cargo-cyclonedx
@@ -396,51 +427,146 @@ jobs:
       - checkout: self
         fetchDepth: 1
 
+      - pwsh: |
+          $ErrorActionPreference = 'Stop'
+          $sourceBranch = $env:BUILD_SOURCEBRANCH
+          $isTag = $sourceBranch.StartsWith('refs/tags/')
+          if (-not $isTag) {
+            Write-Host "Not a tag build ($sourceBranch): the tag check does not apply."
+            exit 0
+          }
+          $tag = $sourceBranch.Substring('refs/tags/'.Length)
+          $manifest = Get-Content -Raw Cargo.toml
+          $versionMatch = [regex]::Match($manifest, '(?ms)^\[workspace\.package\][^\[]*?^\s*version\s*=\s*"([^"]+)"')
+          if (-not $versionMatch.Success) {
+            Write-Host "##vso[task.logissue type=error]Cargo.toml has no [workspace.package] version."
+            exit 1
+          }
+          $expected = 'candor-v' + $versionMatch.Groups[1].Value
+          if ($tag -ne $expected) {
+            Write-Host "##vso[task.logissue type=error]Tag $tag does not match the Cargo.toml version: expected $expected."
+            exit 1
+          }
+          Write-Host "Tag $tag matches the Cargo.toml version."
+        workingDirectory: Candor
+        displayName: Check the release tag equals the Cargo.toml version
+
       - task: Cache@2
         displayName: Cache cargo home
         inputs:
-          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/ci/tools.toml | Candor/Cargo.lock'
           restoreKeys: |
             cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml
           path: $(Pipeline.Workspace)/cargo-home
 
-      - task: Cache@2
-        displayName: Cache build output
-        inputs:
-          key: 'target | "$(System.JobName)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
-          restoreKeys: |
-            target | "$(System.JobName)" | Candor/rust-toolchain.toml
-          path: $(Pipeline.Workspace)/target
+      # No "Cache build output" step here, on purpose: a release builds from an empty target.
+
+      - pwsh: |
+          $nodeVersion = (Get-Content -TotalCount 1 .nvmrc).Trim()
+          Write-Host "Pinned Node.js: $nodeVersion"
+          Write-Host "##vso[task.setvariable variable=NODE_VERSION]$nodeVersion"
+        workingDirectory: Candor
+        displayName: Read the pinned Node.js version (.nvmrc)
 
       - task: NodeTool@0
-        displayName: Install Node.js 22 LTS
+        displayName: Install the pinned Node.js (.nvmrc)
         inputs:
-          versionSpec: '22.x'
+          versionSpec: $(NODE_VERSION)
 
       - pwsh: |
           $ErrorActionPreference = 'Stop'
           $env:PATH = "$env:CARGO_HOME\bin;$env:PATH"
           if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
             Invoke-WebRequest https://win.rustup.rs/x86_64 -OutFile "$env:AGENT_TEMPDIRECTORY\rustup-init.exe"
-            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none
+            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none --default-host x86_64-pc-windows-msvc
           }
           rustup toolchain install
           rustup show active-toolchain
-          foreach ($tool in $env:CARGO_TOOLS.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
-            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
-              cargo install --locked $tool
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            }
-          }
+          # The MSVC host check, plus this job's cargo tools at the versions in ci/tools.toml.
+          # Quoted, so an unset CARGO_TOOLS (an agent may not export an empty variable) gives no tools.
+          $cargoTools = @("$env:CARGO_TOOLS" -split '\s+' | Where-Object { $_.Length -gt 0 })
+          $prerequisites = @('rust-host') + $cargoTools
+          & ./scripts/Install-Prerequisites.ps1 -Only $prerequisites -Install -Yes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Write-Host "##vso[task.prependpath]$env:CARGO_HOME\bin"
         workingDirectory: Candor
         displayName: Install the pinned Rust toolchain and cargo tools
 
       - pwsh: |
+          $ErrorActionPreference = 'Stop'
+          # A pipeline variable that is not defined reaches the step as the literal text
+          # "$" + "(NAME)", so that text counts as not set (the release is then unsigned).
+          function Get-DefinedValue([string]$Value, [string]$Name) {
+            $undefinedText = '$' + '(' + $Name + ')'
+            $isUnset = [string]::IsNullOrWhiteSpace($Value) -or ($Value -eq $undefinedText)
+            if ($isUnset) { '' } else { $Value }
+          }
+          $signCommand = Get-DefinedValue $env:PIPELINE_SIGN_COMMAND 'CANDOR_SIGN_COMMAND'
+          $signtool = Get-DefinedValue $env:PIPELINE_SIGNTOOL 'CANDOR_SIGNTOOL'
+          $isSigning = ($signCommand.Length -gt 0)
+          if ($isSigning) {
+            $needsSigntoolSearch = ($signtool.Length -eq 0)
+            if ($needsSigntoolSearch) {
+              # signtool ships in the Windows SDK and is not on the hosted agent's PATH: use
+              # the newest one; its folder is added to the PATH below.
+              $kitsBin = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+              $newest = Get-ChildItem -Path (Join-Path $kitsBin '*\x64\signtool.exe') -ErrorAction SilentlyContinue |
+                Where-Object { $null -ne ($_.Directory.Parent.Name -as [version]) } |
+                Sort-Object { $_.Directory.Parent.Name -as [version] } |
+                Select-Object -Last 1
+              if ($null -eq $newest) {
+                Write-Host "##vso[task.logissue type=error]CANDOR_SIGN_COMMAND is set but no signtool.exe was found under $kitsBin; set CANDOR_SIGNTOOL."
+                exit 1
+              }
+              $signtool = $newest.FullName
+            }
+            # xtask (the sidecars) and Tauri (signCommand) start the first word of
+            # CANDOR_SIGN_COMMAND by name, so the usual form "signtool sign ... %1" needs
+            # signtool's folder on the PATH of this step, which cargo xtask release inherits.
+            $signtoolFolder = Split-Path -Parent $signtool
+            $hasSigntoolFolder = ($signtoolFolder.Length -gt 0)
+            if ($hasSigntoolFolder) {
+              $env:PATH = $signtoolFolder + ';' + $env:PATH
+            }
+            $env:CANDOR_SIGN_COMMAND = $signCommand
+            $env:CANDOR_SIGNTOOL = $signtool
+            Write-Host "Signing is configured; signtool: $signtool"
+            # For the check step below: require signatures and verify them with the same signtool.
+            Write-Host "##vso[task.setvariable variable=RELEASE_SIGNED]true"
+            Write-Host "##vso[task.setvariable variable=RELEASE_SIGNTOOL]$signtool"
+          }
+          else {
+            Remove-Item Env:CANDOR_SIGN_COMMAND -ErrorAction SilentlyContinue
+            Remove-Item Env:CANDOR_SIGNTOOL -ErrorAction SilentlyContinue
+            Write-Host "##vso[task.logissue type=warning]CANDOR_SIGN_COMMAND is not defined: this release is UNSIGNED (the default; docs/RELEASE.md Signing)."
+          }
           cargo xtask release --out "$(Build.ArtifactStagingDirectory)\candor-release"
           exit $LASTEXITCODE
         workingDirectory: Candor
         displayName: cargo xtask release
+        env:
+          # Secret variables reach a script only through an explicit mapping.
+          PIPELINE_SIGN_COMMAND: $(CANDOR_SIGN_COMMAND)
+          PIPELINE_SIGNTOOL: $(CANDOR_SIGNTOOL)
+
+      # Read-only checks of the folder published below (layout, SHA256SUMS.txt, the zip's files,
+      # VERSIONINFO, manifest levels, signatures, and the installer's file list with the agent's
+      # 7-Zip). Installing and uninstalling stay with Test-Release.ps1 -OnThrowawayVm on a
+      # disposable VM, which no job runs yet (docs/RELEASE.md "Needs your decision").
+      - pwsh: |
+          $ErrorActionPreference = 'Stop'
+          $releaseDir = "$(Build.ArtifactStagingDirectory)\candor-release"
+          $isSigned = ("$env:RELEASE_SIGNED" -eq 'true')
+          if ($isSigned) {
+            $env:CANDOR_SIGNTOOL = "$env:RELEASE_SIGNTOOL"
+            & ./scripts/Test-Release.ps1 -ReleaseDir $releaseDir -WorkDir "$(Agent.TempDirectory)" -RequireSigned
+          }
+          else {
+            & ./scripts/Test-Release.ps1 -ReleaseDir $releaseDir -WorkDir "$(Agent.TempDirectory)"
+          }
+          exit $LASTEXITCODE
+        workingDirectory: Candor
+        displayName: Check the release folder (Test-Release.ps1, read-only)
 
       - task: PublishPipelineArtifact@1
         displayName: Publish the release artifacts
@@ -452,7 +578,7 @@ jobs:
     displayName: Windows - tests needing the agent's administrator token
     condition: and(succeeded(), or(eq(variables['Build.Reason'], 'Schedule'), eq(variables['Build.SourceBranch'], 'refs/heads/main')))
     pool:
-      vmImage: windows-latest
+      vmImage: windows-2025-vs2026
     timeoutInMinutes: 50
     variables:
       CARGO_TOOLS: cargo-nextest
@@ -464,7 +590,7 @@ jobs:
       - task: Cache@2
         displayName: Cache cargo home
         inputs:
-          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/ci/tools.toml | Candor/Cargo.lock'
           restoreKeys: |
             cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml
           path: $(Pipeline.Workspace)/cargo-home
@@ -482,17 +608,17 @@ jobs:
           $env:PATH = "$env:CARGO_HOME\bin;$env:PATH"
           if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
             Invoke-WebRequest https://win.rustup.rs/x86_64 -OutFile "$env:AGENT_TEMPDIRECTORY\rustup-init.exe"
-            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none
+            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none --default-host x86_64-pc-windows-msvc
           }
           # Installs the channel and components named in Candor/rust-toolchain.toml.
           rustup toolchain install
           rustup show active-toolchain
-          foreach ($tool in $env:CARGO_TOOLS.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
-            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
-              cargo install --locked $tool
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            }
-          }
+          # The MSVC host check, plus this job's cargo tools at the versions in ci/tools.toml.
+          # Quoted, so an unset CARGO_TOOLS (an agent may not export an empty variable) gives no tools.
+          $cargoTools = @("$env:CARGO_TOOLS" -split '\s+' | Where-Object { $_.Length -gt 0 })
+          $prerequisites = @('rust-host') + $cargoTools
+          & ./scripts/Install-Prerequisites.ps1 -Only $prerequisites -Install -Yes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Write-Host "##vso[task.prependpath]$env:CARGO_HOME\bin"
         workingDirectory: Candor
         displayName: Install the pinned Rust toolchain and cargo tools
@@ -546,7 +672,7 @@ jobs:
     pool:
       # A disposable VM per run: these tests change the machine (component store, Disk
       # Cleanup handlers, the hibernation setting, files on a share).
-      vmImage: windows-latest
+      vmImage: windows-2025-vs2026
     timeoutInMinutes: 50
     variables:
       CARGO_TOOLS: cargo-nextest
@@ -560,7 +686,7 @@ jobs:
       - task: Cache@2
         displayName: Cache cargo home
         inputs:
-          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/Cargo.lock'
+          key: 'cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml | Candor/ci/tools.toml | Candor/Cargo.lock'
           restoreKeys: |
             cargo | "$(Agent.OS)" | Candor/rust-toolchain.toml
           path: $(Pipeline.Workspace)/cargo-home
@@ -578,17 +704,17 @@ jobs:
           $env:PATH = "$env:CARGO_HOME\bin;$env:PATH"
           if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
             Invoke-WebRequest https://win.rustup.rs/x86_64 -OutFile "$env:AGENT_TEMPDIRECTORY\rustup-init.exe"
-            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none
+            & "$env:AGENT_TEMPDIRECTORY\rustup-init.exe" -y --profile minimal --default-toolchain none --default-host x86_64-pc-windows-msvc
           }
           # Installs the channel and components named in Candor/rust-toolchain.toml.
           rustup toolchain install
           rustup show active-toolchain
-          foreach ($tool in $env:CARGO_TOOLS.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
-            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
-              cargo install --locked $tool
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            }
-          }
+          # The MSVC host check, plus this job's cargo tools at the versions in ci/tools.toml.
+          # Quoted, so an unset CARGO_TOOLS (an agent may not export an empty variable) gives no tools.
+          $cargoTools = @("$env:CARGO_TOOLS" -split '\s+' | Where-Object { $_.Length -gt 0 })
+          $prerequisites = @('rust-host') + $cargoTools
+          & ./scripts/Install-Prerequisites.ps1 -Only $prerequisites -Install -Yes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Write-Host "##vso[task.prependpath]$env:CARGO_HOME\bin"
         workingDirectory: Candor
         displayName: Install the pinned Rust toolchain and cargo tools
@@ -640,7 +766,7 @@ jobs:
       - task: Cache@2
         displayName: Cache cargo home
         inputs:
-          key: 'fuzz-cargo | "$(Agent.OS)" | Candor/fuzz/Cargo.toml'
+          key: 'fuzz-cargo | "$(Agent.OS)" | Candor/fuzz/Cargo.toml | Candor/ci/tools.toml'
           restoreKeys: |
             fuzz-cargo | "$(Agent.OS)"
           path: $(Pipeline.Workspace)/cargo-home
@@ -648,14 +774,31 @@ jobs:
       - bash: |
           set -euo pipefail
           export PATH="$CARGO_HOME/bin:$PATH"
+          # One value from ci/tools.toml: [section] headers and key = "value" lines only.
+          pin() {
+            awk -v section="$1" -v key="$2" '
+              /^\[/ { current = $0; gsub(/^\[|\]$/, "", current); next }
+              current == section && $1 == key { value = $0; sub(/^[^"]*"/, "", value); sub(/".*$/, "", value); print value; exit }
+            ' ci/tools.toml
+          }
+          nightly="$(pin fuzz nightly)"
+          cargo_fuzz="$(pin fuzz cargo-fuzz)"
+          if [ -z "$nightly" ] || [ -z "$cargo_fuzz" ]; then
+            echo "##vso[task.logissue type=error]ci/tools.toml [fuzz] needs nightly and cargo-fuzz"
+            exit 1
+          fi
           if ! command -v rustup >/dev/null; then
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
           fi
-          rustup toolchain install nightly --profile minimal
-          command -v cargo-fuzz >/dev/null || cargo +nightly install --locked cargo-fuzz
+          rustup toolchain install "$nightly" --profile minimal
+          installed="$(cargo +"$nightly" fuzz --version 2>/dev/null || true)"
+          if [ "$installed" != "cargo-fuzz $cargo_fuzz" ]; then
+            cargo +"$nightly" install --locked cargo-fuzz --version "$cargo_fuzz"
+          fi
+          echo "##vso[task.setvariable variable=FUZZ_NIGHTLY]$nightly"
           echo "##vso[task.prependpath]$CARGO_HOME/bin"
         workingDirectory: Candor
-        displayName: Install nightly and cargo-fuzz
+        displayName: Install the pinned nightly and cargo-fuzz (ci/tools.toml)
 
       - bash: |
           set -euo pipefail
@@ -668,7 +811,7 @@ jobs:
             mkdir -p "$work"
             if [ -d "fuzz/corpus/$target" ]; then cp -R "fuzz/corpus/$target/." "$work/"; fi
             echo "fuzzing $target for $FUZZ_SECONDS s"
-            cargo +nightly fuzz run "$target" "$work" -- -max_total_time="$FUZZ_SECONDS"
+            cargo +"$FUZZ_NIGHTLY" fuzz run "$target" "$work" -- -max_total_time="$FUZZ_SECONDS"
           done
         workingDirectory: Candor
         displayName: Run every fuzz target
