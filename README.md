@@ -26,18 +26,35 @@ and [PROGRESS.md](PROGRESS.md).
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How do I build, test, lint and send a change? |
 | [CHANGELOG.md](CHANGELOG.md) | What changed? |
 | [docs/PLAN.md](docs/PLAN.md), [PROGRESS.md](PROGRESS.md) | What is planned, and what is done? |
-| [docs/RELEASE.md](docs/RELEASE.md), [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md), [rules/CHANGELOG.md](rules/CHANGELOG.md) | Release process, reviewed third-party crates, rule-set history. |
+| [docs/RELEASE.md](docs/RELEASE.md), [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md), [rules/CHANGELOG.md](rules/CHANGELOG.md) | Tools and versions, fresh-PC setup, release and signing; reviewed third-party crates; rule-set history. |
 
 ## Build
 
-Requirements: Windows 10 or 11, the Rust toolchain pinned in `rust-toolchain.toml` (installed
-through rustup) and the MSVC build tools.
+Requirements: Windows 10 or 11; Visual Studio Build Tools with the MSVC C++ tools and a Windows
+11 SDK; the Rust toolchain pinned in `rust-toolchain.toml` (1.100.1, through rustup); Node.js
+22.22.2 (`.nvmrc`) and the WebView2 runtime for the GUI; cargo-nextest and cargo-deny for the
+gates. The pinned versions and install commands are in [docs/RELEASE.md](docs/RELEASE.md),
+"Tools". Check a PC against them (changes nothing; add `-Install` for what needs no
+administrator rights):
+
+```text
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Install-Prerequisites.ps1
+```
+
+`.cargo/config.toml` puts the build output in `D:/Rust/target/candor`; on a PC without a `D:`
+drive, set `CARGO_TARGET_DIR` to another folder first (see
+[docs/getting-started.md](docs/getting-started.md), "Build").
 
 ```text
 cargo build --workspace
 cargo xtask ci        # format, lints, structural checks, tests, docs, cargo-deny
 cargo xtask fuzz      # fuzz targets in a Linux container (needs Docker)
 ```
+
+Release (installer, portable zip, licenses, SBOMs, hashes; unsigned unless a signing command is
+given): `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Release.ps1 -Version x.y.z`,
+or `cargo xtask release --out DIR` alone. Single variants (CLI and helper only, GUI only) and
+signing: [docs/RELEASE.md](docs/RELEASE.md).
 
 Quickstart: run the command-line program with `cargo run -p candor-cli -- scan D:\Projects`
 (the binary is named `candor`, `crates/candor-cli/Cargo.toml`). Run the graphical program with
@@ -46,7 +63,9 @@ fallback page when `frontend/dist` is missing, so build the frontend first for t
 interface). See [docs/getting-started.md](docs/getting-started.md).
 
 Tests that create files need `CANDOR_TEST_ROOT` set to a folder on a drive other than the
-system drive (for example `D:\CandorTestRoot`); they refuse to run anywhere else.
+system drive (for example `E:\CandorTestRoot`); they refuse to run anywhere else. On a PC with
+only `C:`, attach a VHDX as a second drive: the administrator recipe is in
+[docs/getting-started.md](docs/getting-started.md), "A test drive on a PC with only `C:`".
 
 ## Usage
 
@@ -141,4 +160,5 @@ candor-gui                                                   # the graphical int
 
 ## License
 
-MIT OR Apache-2.0.
+MIT OR Apache-2.0, at your option: [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE).
+Both files ship in the installer and the portable zip, with the third-party license reports.

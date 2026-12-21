@@ -866,3 +866,190 @@ development machine (Windows 11 Pro 10.0.26300, Rust 1.100.1, Node 22.15.0, npm 
 - Secure overwrite on a VHDX attached as an HDD; clearing recent lists and jump lists on a VM
   profile; real browsers on their clear-data pages; starting the `requireAdministrator` helper
   through UAC; the cloud-placeholder refusal on a real sync root.
+
+## Reproducibility and release completeness (2026-12-20)
+
+**Status: changed in the working tree; the full `cargo xtask ci` and a full release with the new
+code are still to run.** The question audited: does the Candor folder alone let someone on a
+fresh Windows PC reproduce the build and release every executable variant?
+
+### Audit result
+
+No, not before this round. The main findings:
+
+- **Blockers.** The NSIS installer held only `candor-gui.exe`, while the GUI's schedules start
+  `candor.exe` from its own folder and the CLI starts `candor-elevated.exe` from its own folder
+  (V-G1). The signed variant could not be produced because no signing route was chosen (V-G3).
+- **Major.** No `LICENSE` files for Candor's own `MIT OR Apache-2.0` (V-G6); the committed `D:`
+  target folder with no documented override in README (V-G2); MSVC Build Tools and the Windows
+  SDK (needed for `rc.exe`) missing from the prerequisites (T4); tool versions unpinned (T2,
+  T3, T5); `.gitignore` hid `crates/candor-testkit/src/bin/` (O-G1); the CI pipeline never run
+  and its setup undocumented (N1); no publish destination (V-G12).
+- **Minor.** `Release.ps1` undocumented and blocked by the default execution policy (V-G17,
+  N3); no single-variant build commands (V-G14); opt-in environment variables undocumented
+  (O-G7); NSIS and WebView2 unrecorded (T13); MSRV and `llvm-tools-preview` unused (T10, T12);
+  results cited from files outside the repository (O-G11); this file stale about the release
+  (N2).
+
+### What changed
+
+- **Hygiene**: `LICENSE-MIT` and `LICENSE-APACHE` (copyright 2026 Matheus LLima); `.gitignore`
+  un-ignores `**/src/bin/`; the structural check "ignored sources" (`checks::check_sources_not_ignored`,
+  `git check-ignore --no-index` over every target's source); `recovery-metrics` and `budget`
+  default to the real cargo target folder; `fuzz/corpus/README.md` and two `config_toml` seeds.
+- **Toolchain**: `ci/tools.toml` (one list of pinned versions), `.nvmrc` 22.22.2, `engines` in the
+  frontend `package.json`, the target in `rust-toolchain.toml`,
+  `scripts/Install-Prerequisites.ps1`; CI on `windows-2025-vs2026`, tools from those files,
+  release on `candor-v<version>` tags with the tag checked against `Cargo.toml`, signing
+  variables passed through when defined.
+- **Release code** (`xtask/src/release.rs`): CLI and helper built and signed before the GUI
+  bundle and passed to `tauri build --config` as `bundle.externalBin` (not in `tauri.conf.json`,
+  because tauri-build would then need the staged files on every build of candor-gui); a check of
+  the generated `installer.nsi`; `licenses\` with Candor's two license files, one cargo-about
+  report per shipped executable and the frontend's npm licenses; SBOMs for the shipped packages
+  and the frontend; `--remap-path-prefix`; zip file times from `SOURCE_DATE_EPOCH` or HEAD; the
+  `cargo xtask` alias with `--locked`.
+- **Release scripts**: `scripts/Release.ps1` (version bump in five files restored on failure,
+  gates with `CI=true`, `CANDOR_TEST_ROOT` checks, `-SignTool`, `x.y.z` only) and
+  `scripts/Test-Release.ps1` (read-only release checks; `-OnThrowawayVm` install and uninstall).
+- **Docs**: `docs/RELEASE.md` (the single tools table, fresh-PC steps, setup script, build
+  output folder, one-command release, single variants, both signing routes, NSIS, WebView2,
+  "Needs your decision"), `docs/getting-started.md` (with the administrator VHDX recipe for a
+  test drive on a PC with only `C:`, T6), `crates/candor-gui/docs/getting-started.md`,
+  `CONTRIBUTING.md` (environment variables, snapshots, fuzz seeds, pipeline setup), `README.md`,
+  `CHANGELOG.md`.
+
+### Your four decisions (2026-12-20), as applied
+
+1. The NSIS installer installs `candor-gui.exe`, `candor.exe` and `candor-elevated.exe`
+   (Tauri `bundle.externalBin`, built and signed before the GUI bundle).
+2. `.cargo/config.toml` keeps `target-dir = "D:/Rust/target/candor"` for this PC; the docs and
+   the setup script give the override (`CARGO_TARGET_DIR`, or the one line).
+3. Releases stay unsigned by default; `docs/RELEASE.md` documents the OV-certificate route (by
+   thumbprint) and Microsoft Artifact Signing; CI passes `CANDOR_SIGN_COMMAND` and
+   `CANDOR_SIGNTOOL` when they are defined.
+4. `LICENSE-MIT` and `LICENSE-APACHE` match `license = "MIT OR Apache-2.0"` and ship in the
+   installer and the zip.
+
+### Verification reported by the builders
+
+- `cargo nextest run -p xtask`: "88 tests run: 88 passed"; the release tests alone: "42 tests
+  run: 42 passed, 47 skipped"; `cargo fmt` and clippy `-D warnings` on xtask clean.
+- An installer built by hand with the new release code: its `installer.nsi` lists
+  `candor-gui.exe`, `candor.exe`, `candor-elevated.exe` and `licenses\`.
+- `Install-Prerequisites.ps1` on the development PC: "15 OK, 2 required item(s) not OK, 17
+  checked" (Node.js 22.15.0 instead of 22.22.2; `CANDOR_TEST_ROOT` not set for the user).
+- `Test-Release.ps1` against the 0.1.0 folder below: "50 passed, 3 failed, 1 warnings, 2
+  skipped"; that folder predates the release changes.
+
+### 0.1.0 development release (unsigned, superseded)
+
+- Where: `D:\release\candor-0.1.0` on the development PC, not in the repository. Written
+  2026-12-20 18:36 to 18:42 (UTC-3).
+- Built from the working tree before commit `6903b8f7` (which added `Release.ps1` at 19:06);
+  the exact source state and the command line were not recorded, and no build log was kept.
+- Unsigned, and built with the release code from before this round: the installer holds only
+  `candor-gui.exe` (V-G1), the folder has one `THIRD-PARTY-LICENSES.html`, SBOMs for all ten
+  workspace packages and no `LICENSE` files. Do not publish it; the next release replaces it.
+- Tools on that PC (checked afterwards): rustc 1.100.1, Node.js 22.15.0, npm 10.9.2,
+  cargo-about 0.9.3, cargo-cyclonedx 0.5.10, Visual Studio Community 2026 MSVC tools, Windows
+  SDK 10.0.28000.0 (the newest installed, which the linker uses), `@tauri-apps/cli` 2.13.1, NSIS
+  3.13.
+- Sizes: `Candor_0.1.0_x64-setup.exe` 3,859,992 bytes; `Candor-0.1.0-portable.zip` 9,685,887
+  bytes.
+- `SHA256SUMS.txt`:
+
+  ```text
+  1350468330d7e31253de89645ff53271eb9b87c44e7f1ce4dd6d127cecda6d8c  Candor-0.1.0-portable.zip
+  3305eddb46b3ee8fd973d738b7015e6b6cf2de9c78e414b8d2520149b6fa3cac  Candor_0.1.0_x64-setup.exe
+  5942300d79028a355a044a9a59ecd6e927f38726cf1c0f46a0db2611348f4743  THIRD-PARTY-LICENSES.html
+  5443dd7644908eeaf311009e6070392700c564e7b0ccfe605e63c5efd25ad471  sbom/candor-cli.cdx.json
+  73225c59f548bf3e5ca6cbe397361170a4fb0a78b8ed143f19e59329ef15f459  sbom/candor-core.cdx.json
+  9e9481c57ea3e6ec6c5fd1884260d9eb6071846c5ed4ac7f6c3812b80306781d  sbom/candor-elevated.cdx.json
+  e77b76b878c5bf7f0566440fb28920f3e57b783a7d2521c8722ba49486359d6e  sbom/candor-fs-parsers.cdx.json
+  f8c0eb31888c369c7b7d6d51fefa01b16eb29fe1873d2595a2b8ac65d46d8c30  sbom/candor-gui.cdx.json
+  188c9a4b70d1b87fd68d6ed30fc0cc594b12c52d5ddcd1f16fae8fdf95ea762d  sbom/candor-os-windows.cdx.json
+  be6f0f99aa9009be14a82af3991df6d60fde269af1ce5dd09e58e7dfa27fc4e5  sbom/candor-os.cdx.json
+  1b8e851b2f10ebeafc695e31e945218dd1a8c8cc505a8abe6908822dbed7c06c  sbom/candor-rules.cdx.json
+  8b2ff140f59db76e413c86a0dc0360d64d39652ecd3aae9c01c03ac3c44d6dea  sbom/candor-testkit.cdx.json
+  f479a336360bb3bb95ab2dbca88d5112ab8cbd6ab4d8fdc1ee90f313fd3f493c  sbom/xtask.cdx.json
+  ```
+
+- The Phase 5 lines above that say no installer, zip, SBOM or hash list was built are superseded
+  by this entry; earlier sections stay as written.
+
+### Results kept outside the repository
+
+The phase sections above cite build logs on the development PC and session scratchpad folders
+(`phaseN-results/`). Those files are not in the repository and are not kept; the numbers written
+in each section are the record.
+
+### Needs your decision
+
+- Publish destination, and the location the About page shows (V-G12).
+- Signing route for the first signed release, and the `publisher` name in `tauri.conf.json`
+  (V-G3).
+- ARM64 build, offline-WebView2 installer, Store package (V-G18).
+- Offline release path with pre-seeded NSIS (T13).
+- MSRV job for `rust-version = "1.92"`, or raise it to 1.100 (T10).
+- Drop `llvm-tools-preview`, or add the coverage and geiger job (T12).
+- Which disposable VM pool runs `Test-Release.ps1 -OnThrowawayVm` and the firewall check
+  (V-G11).
+
+### Left after this round
+
+- A toolchain record (`rustc -vV`, linker, `rc.exe`, Node.js, npm and cargo tool versions)
+  written into each release folder (T4).
+- `engine-strict=true` in `crates/candor-gui/frontend/.npmrc` once this PC has Node.js 22.22.2,
+  and the root `engines` in `package-lock.json` (T5).
+- `tauri.conf.json`: `copyright` still names "the Candor contributors", and `bundle.licenseFile`
+  is not set (V-G6).
+- The release job's 90-minute timeout is a guess until a measured run (V-G16).
+- The first Azure Pipelines run: record its run id here (N1).
+
+### Finish round (2026-12-20)
+
+Items the fix round left because each sat in a file another fixer owned, now done in the
+working tree (not committed):
+
+- Scripts: `Release.ps1` checks the tool versions (`Install-Prerequisites.ps1 -Only
+  rust-toolchain,rust-host,node,npm,cargo-nextest,cargo-deny,cargo-about,cargo-cyclonedx`, check
+  mode) before it changes anything and stops on a mismatch; `-AllowToolMismatch` makes that a
+  warning, sets `npm_config_engine_strict=false` for the run and repeats it in the closing
+  summary (T2). `Assert-TestRoot` also requires the `CANDOR_TEST_ROOT` drive and folder to exist
+  and points to `Mount-DiskImage` and "A test drive on a PC with only `C:`". `Test-Release.ps1`
+  expects `toolchain.txt` in the folder and in `SHA256SUMS.txt`. `Install-Prerequisites.ps1`
+  installs rustup with `--scope user` and `--override '-y --default-toolchain none
+  --default-host x86_64-pc-windows-msvc'`, and reports a rustup older than 1.28.0 as `WRONG
+  VERSION` (fix `rustup self update`; R10, R11).
+- CI: the `release` job runs `Test-Release.ps1 -ReleaseDir` (read-only, `-RequireSigned` when
+  signed) on `$(Build.ArtifactStagingDirectory)\candor-release` before publishing it (V-G11);
+  the `vm` job and its VM pool stay under "Needs your decision".
+- Node.js pin (T5): the ignored `crates/candor-gui/frontend/.npmrc` with `engine-strict=true` was
+  deleted. The repository-root `.gitignore` ignores `.npmrc` as a credentials guard and the
+  secrets guard blocks the name, so it could never be committed, and it broke `npm ci` on this
+  PC's Node.js 22.15.0. The pin is enforced by `Release.ps1`, `package.json` `engines`, `.nvmrc`
+  and the CI `NodeTool` step instead. This replaces the `.npmrc` item under "Left after this
+  round".
+- Code (the other finisher): `LegalCopyright` in `candor.exe` and `candor-elevated.exe`, exact
+  `cargo install --locked --version` hints for missing cargo tools, `nextest-version` in
+  `.config/nextest.toml`, a CI build fails when the "ignored sources" check cannot run, the
+  pinned-nightly cargo-fuzz install in `cargo xtask fuzz`, and no unzipped portable folder in
+  the release output folder. The `toolchain.txt` record (T4) is written by `cargo xtask release`.
+- Docs: `docs/RELEASE.md` documents all of the above and says that byte-identical output across
+  PCs is not verified, listing the files expected to differ (SBOM timestamps and serial numbers,
+  `toolchain.txt`, signatures when signed, and so `SHA256SUMS.txt`); the CI release job restores
+  no build-output cache (V-G8).
+- Kept on purpose: the `/*.cdx.json` line in `crates/candor-gui/.gitignore`, although `Candor/.gitignore`
+  already ignores `*.cdx.json`, because the xtask test `plain_gui_builds_need_no_staged_files` asserts
+  it; `bundle.licenseFile` in `tauri.conf.json` stays unset, because a dual license
+  (`MIT OR Apache-2.0`) has no single click-through text (both files ship in `licenses\`).
+- `Test-Release.ps1 -ReleaseDir` (read-only) on the reproduction run's 0.1.0 output folder,
+  outside the repository, which predates both finishers: "Summary: 61 passed, 1 failed, 1 warnings, 2 skipped". The failure,
+  `candor.exe` without `LegalCopyright`, is what the code finisher fixes. The warning,
+  `candor-gui.exe` without an explicit `requestedExecutionLevel`, is not addressed by this
+  round. The two skips are the installer file list (no 7-Zip on this PC) and the install test
+  (read-only mode).
+- Left for you: after Node.js 22.22.2 is installed on this PC, run `npm install
+  --package-lock-only` in `crates/candor-gui/frontend` so the root `engines` of
+  `package-lock.json` (still `>=22.13.0`) follows `package.json`, and commit the lock.
