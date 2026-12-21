@@ -1,0 +1,10 @@
+schema_version = 1
+
+[schedule.scan]
+profile = "quick"
+when = { kind = "daily", at = [3, 30] }
+
+[schedule.clean]
+enabled = true
+when = { kind = "weekly", days = 1, at = [4, 0] }
+rules = ["win.user-temp"]
