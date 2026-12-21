@@ -32,7 +32,7 @@
     "active": true,
     "targets": ["nsis"],
     "publisher": "Candor",
-    "copyright": "Copyright (c) 2026 the Candor contributors. Licensed under MIT OR Apache-2.0.",
+    "copyright": "Copyright (c) 2026 Matheus LLima. Licensed under MIT OR Apache-2.0.",
     "license": "MIT OR Apache-2.0",
     "category": "Utility",
     "shortDescription": "Candor storage, cleaning and system care",

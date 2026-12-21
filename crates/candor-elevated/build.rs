@@ -31,9 +31,9 @@ const PRODUCT_NAME: &str = "Candor";
 const FILE_DESCRIPTION: &str = "Candor elevated helper";
 /// VERSIONINFO OriginalFilename.
 const ORIGINAL_FILENAME: &str = "candor-elevated.exe";
-/// VERSIONINFO LegalCopyright (the copyright in `candor-gui/tauri.conf.json`).
-const COPYRIGHT: &str =
-    "Copyright (c) 2026 the Candor contributors. Licensed under MIT OR Apache-2.0.";
+/// VERSIONINFO LegalCopyright (the copyright in `candor-gui/tauri.conf.json`, matching
+/// `LICENSE-MIT` and `LICENSE-APACHE`).
+const COPYRIGHT: &str = "Copyright (c) 2026 Matheus LLima. Licensed under MIT OR Apache-2.0.";
 
 /// The crate version as the four numbers of a VERSIONINFO `FILEVERSION`.
 struct VersionNumbers {

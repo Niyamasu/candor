@@ -4,7 +4,8 @@
 // The application manifest (resource id 1, type RT_MANIFEST = 24).
 1 24 "@MANIFEST@"
 
-// VERSIONINFO with the seven strings PLAN.md "Distribution" requires.
+// VERSIONINFO with the seven strings PLAN.md "Distribution" requires, plus LegalCopyright (the
+// copyright in candor-gui/tauri.conf.json, matching LICENSE-MIT and LICENSE-APACHE).
 1 VERSIONINFO
 FILEVERSION @VERSION_NUMBERS@
 PRODUCTVERSION @VERSION_NUMBERS@
@@ -25,6 +26,7 @@ BEGIN
             VALUE "OriginalFilename", "candor.exe"
             VALUE "ProductName", "Candor"
             VALUE "ProductVersion", "@VERSION_TEXT@"
+            VALUE "LegalCopyright", "Copyright (c) 2026 Matheus LLima. Licensed under MIT OR Apache-2.0."
         END
     END
     BLOCK "VarFileInfo"
