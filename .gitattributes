@@ -1,0 +1,21 @@
+# Line endings: the repository stores LF and every checkout writes LF, whatever core.autocrlf says
+# (Git for Windows defaults to true). rustfmt's newline_style = "Unix", byte-exact seeds, snapshots and
+# the files embedded into the executables (rules, .ftl messages) then behave the same on every PC.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Byte-exact data: never convert.
+fuzz/corpus/** -text
+crates/*/tests/fixtures/** -text
+*.bin binary
+*.ico binary
+*.png binary
+*.jpg binary
+*.lnk binary
+*.mov binary
+*.mp4 binary
+*.zip binary
+*.pdf binary
+*.exe binary
+*.dll binary

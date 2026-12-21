@@ -4,3 +4,18 @@
 /fuzz/coverage/
 *.pending-snap
 *.snap.new
+# Written by `cargo cyclonedx` into every workspace package folder during a release; the release
+# moves the shipped ones to its output folder and deletes the rest.
+*.cdx.json
+
+# The repository root ignores .NET and web output folders by name ([Bb]in/, [Dd]ebug/,
+# [Rr]elease/, dist/, ...). Here those names are source or test data, so keep them:
+# - Cargo's src/bin/ folders hold binary targets (crates/candor-testkit/src/bin/); src/release/
+#   and src/debug/ are module folders (for `mod release;` or `mod debug;`);
+# - every folder under a crate's tests/fixtures/ and under fuzz/corpus/ is committed test data.
+# `cargo xtask ci` fails when any target source is git-ignored (check "ignored sources").
+!**/src/bin/
+!**/src/release/
+!**/src/debug/
+!/crates/*/tests/fixtures/**/
+!/fuzz/corpus/**/

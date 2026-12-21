@@ -1,5 +1,9 @@
 [build]
+# This PC's choice: build output on the D: drive, outside the repository. On a PC without that
+# drive (or to build elsewhere), set the CARGO_TARGET_DIR variable, which overrides this line, or
+# change this one line, for example to target-dir = "target" for the cargo default.
 target-dir = "D:/Rust/target/candor"
 
 [alias]
-xtask = "run -p xtask --"
+# --locked: a task never rewrites Cargo.lock; a lock file that does not match Cargo.toml fails.
+xtask = "run --locked -p xtask --"

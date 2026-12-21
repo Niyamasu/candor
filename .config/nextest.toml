@@ -5,6 +5,10 @@
 # to a machine saturated by the rest of the suite, so each group runs one test at a time while
 # the remaining tests still run in parallel.
 
+# The oldest cargo-nextest this file accepts: the version ci/tools.toml [cargo-tools] pins
+# (change both together).
+nextest-version = "0.9.154"
+
 [test-groups]
 child-processes = { max-threads = 1 }
 self-cost = { max-threads = 1 }

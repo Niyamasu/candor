@@ -1,0 +1,80 @@
+# Candor's pinned tool versions: the one list every setup path reads.
+#
+# Readers:
+# - scripts/Install-Prerequisites.ps1 checks this PC against it (and installs with -Install);
+# - ci/azure-pipelines.yml installs the cargo tools at these versions (through that script) and
+#   the fuzz job reads [fuzz];
+# - `cargo xtask fuzz` reads [fuzz] (xtask/src/fuzz.rs).
+#
+# Format: a deliberately small TOML subset so each reader parses it in a few lines of code:
+# [section] headers, key = "string" pairs (one per line, double-quoted, no escapes) and
+# full-line # comments. No arrays, numbers, inline tables or trailing comments.
+#
+# Changing a version here changes what CI installs and the CI cache key (the file is part of
+# the cargo-home cache key), so a cached binary of the old version is replaced.
+
+[rust]
+# The channel, components and targets are pinned in rust-toolchain.toml, which rustup reads
+# itself (`rustup toolchain install` in the Candor folder installs exactly that).
+toolchain-file = "rust-toolchain.toml"
+# Every build expects the MSVC host: install rustup with --default-host x86_64-pc-windows-msvc.
+host = "x86_64-pc-windows-msvc"
+rustup-winget-id = "Rustlang.Rustup"
+
+[cargo-tools]
+# Installed with: cargo install --locked <name> --version <version>
+# The SBOM and the third-party license report bytes depend on cargo-about and cargo-cyclonedx.
+cargo-nextest = "0.9.154"
+cargo-deny = "0.22.3"
+cargo-about = "0.9.3"
+cargo-cyclonedx = "0.5.10"
+
+[msvc]
+# The linker and the Windows SDK (signtool.exe ships in the SDK). Any Visual Studio 2022 or
+# later edition with these components works; the Build Tools are the smallest install.
+# Installing them needs administrator rights, so the setup script only prints the command.
+winget-id = "Microsoft.VisualStudio.2022.BuildTools"
+workload = "Microsoft.VisualStudio.Workload.VCTools"
+vc-component = "Microsoft.VisualStudio.Component.VC.Tools.x86.x64"
+windows-sdk-component = "Microsoft.VisualStudio.Component.Windows11SDK.26100"
+# The SDK the component above installs, and the oldest one accepted. The linker uses the
+# newest SDK installed, so a newer one on the machine is reported but not refused.
+windows-sdk-version = "10.0.26100.0"
+
+[node]
+# The same version as .nvmrc (read by NodeTool in CI and by nvm). package-lock.json needs
+# 22.22.2 or later (abbrev 5.0.0 and nopt: ^22.22.2 || ^24.15.0 || >=26.0.0).
+version = "22.22.2"
+version-file = ".nvmrc"
+# npm ships with Node; package.json engines.npm asks for at least this.
+npm-minimum = "10.9.2"
+winget-id = "OpenJS.NodeJS.LTS"
+
+[fuzz]
+# cargo-fuzz runs only on Linux: `cargo xtask fuzz` uses this image in Docker Desktop (Linux
+# containers, WSL2 back end) and the CI fuzz job uses an ubuntu agent.
+nightly = "nightly-2026-12-15"
+cargo-fuzz = "0.13.2"
+image = "rust:1.100.1-bookworm"
+
+[nsis]
+# Not installed by hand: the Tauri CLI (@tauri-apps/cli 2.13.1, pinned in package-lock.json)
+# downloads it on the first installer build into %LOCALAPPDATA%\tauri\NSIS-3.13, with the
+# nsis_tauri_utils plug-in in %LOCALAPPDATA%\tauri\NSIS-plugins. Read from the Tauri CLI binary.
+fetched-by = "@tauri-apps/cli 2.13.1"
+version = "3.13"
+url = "https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.13/nsis-3.13.zip"
+sha1 = "DB14F8AF2EA346B786C6AE19343F61AAF5E09B8E"
+tauri-utils-version = "0.6.1"
+tauri-utils-url = "https://github.com/tauri-apps/nsis-tauri-utils/releases/download/nsis_tauri_utils-v0.6.1/nsis_tauri_utils.zip"
+
+[webview2]
+# The Evergreen runtime (no fixed version): needed to run the GUI from source or from the
+# portable zip; the installer downloads it when missing (Tauri downloadBootstrapper).
+channel = "evergreen"
+winget-id = "Microsoft.EdgeWebView2Runtime"
+
+[docker]
+# Optional: only `cargo xtask fuzz` needs it, with Linux containers (WSL2).
+winget-id = "Docker.DockerDesktop"
+server-os = "linux"
