@@ -6,7 +6,40 @@
 use std::path::PathBuf;
 
 use crate::run::{self, Step, XtaskError};
-use crate::{checks, policy};
+use crate::{checks, fuzz, policy};
+
+/// The `ci/tools.toml` section pinning the cargo tools CI installs.
+const CARGO_TOOLS_SECTION: &str = "cargo-tools";
+
+/// The cargo-nextest crate, as `ci/tools.toml` `[cargo-tools]` names it.
+const NEXTEST_TOOL: &str = "cargo-nextest";
+
+/// The cargo-deny crate, as `ci/tools.toml` `[cargo-tools]` names it.
+const DENY_TOOL: &str = "cargo-deny";
+
+/// The ignored-sources check, as a failed CI build names it.
+const SOURCES_CHECK_WHAT: &str = "the ignored-sources check";
+
+/// How to let the ignored-sources check run.
+const SOURCES_CHECK_HOW: &str = "run from a git checkout with git on the PATH";
+
+/// Whether `cargo xtask ci` runs on a CI agent or on a developer's machine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BuildKind {
+    /// A CI build (`CI=true`, or `TF_BUILD` set by Azure Pipelines): every gate must run.
+    Ci,
+    /// A local run: a gate that cannot run here is listed as skipped.
+    Local,
+} // End of enum BuildKind.
+
+impl BuildKind {
+    /// The kind of the current run.
+    fn current() -> Self {
+        let is_ci = is_ci_build();
+
+        if is_ci { Self::Ci } else { Self::Local } // End of if is_ci.
+    } // End of fn current.
+} // End of impl BuildKind.
 
 /// Runs the gates in order and prints what was skipped and why.
 pub fn run(args: &[String]) -> Result<(), XtaskError> {
@@ -20,7 +53,7 @@ pub fn run(args: &[String]) -> Result<(), XtaskError> {
 
     check_test_root(&mut skipped)?;
     run::run_step(&Step::cargo("format", &["fmt", "--all", "--check"]))?;
-    run_structural_checks()?;
+    run_structural_checks(&mut skipped)?;
     run::run_step(&clippy_step())?;
     run_tests()?;
     run::run_step(&docs_step())?;
@@ -30,12 +63,21 @@ pub fn run(args: &[String]) -> Result<(), XtaskError> {
     Ok(())
 } // End of fn run.
 
-/// The dependency-direction and forbid-unsafe checks over `cargo metadata`, the dependency
-/// table rows and the rule-file schema.
-fn run_structural_checks() -> Result<(), XtaskError> {
+/// The ignored-sources, dependency-direction and forbid-unsafe checks over `cargo metadata`,
+/// the dependency table rows and the rule-file schema. When git cannot answer, the
+/// ignored-sources check fails a CI build and is listed as skipped on a local run.
+fn run_structural_checks(skipped: &mut Vec<String>) -> Result<(), XtaskError> {
     println!("==> structural checks");
 
     let metadata: serde_json::Value = checks::load_metadata()?;
+    let sources_outcome: checks::CheckOutcome = checks::check_sources_not_ignored(&metadata)?;
+
+    if let checks::CheckOutcome::Skipped(reason) = sources_outcome {
+        let build: BuildKind = BuildKind::current();
+        let skipped_reason: String = skipped_sources_reason(reason, build)?;
+
+        skipped.push(skipped_reason);
+    } // End of if let skipped sources check.
 
     checks::check_dependency_direction(&metadata)?;
     checks::check_forbid_unsafe(&metadata)?;
@@ -48,6 +90,25 @@ fn run_structural_checks() -> Result<(), XtaskError> {
     policy::check_dependency_rows()?;
     policy::check_rule_schema()
 } // End of fn run_structural_checks.
+
+/// What a skipped ignored-sources check means for this run. A CI build fails with a
+/// [`XtaskError::Limitation`], because its pass must prove a fresh clone has every source; a
+/// local run gets the reason back to list as skipped.
+fn skipped_sources_reason(reason: String, build: BuildKind) -> Result<String, XtaskError> {
+    match build {
+        BuildKind::Ci => {
+            let what: String = SOURCES_CHECK_WHAT.to_owned();
+            let how: String = SOURCES_CHECK_HOW.to_owned();
+
+            Err(XtaskError::Limitation {
+                what,
+                why: reason,
+                how,
+            })
+        }
+        BuildKind::Local => Ok(reason),
+    } // End of match build.
+} // End of fn skipped_sources_reason.
 
 /// Clippy over every target and feature, warnings as errors.
 fn clippy_step() -> Step {
@@ -81,7 +142,9 @@ fn run_tests() -> Result<(), XtaskError> {
             &["test", "--doc", "--workspace", "--all-features"],
         ))
     } else {
-        println!("cargo-nextest is not installed: running cargo test instead");
+        let hint: String = install_hint(NEXTEST_TOOL);
+
+        println!("cargo-nextest is not installed ({hint}): running cargo test instead");
         run::run_step(&Step::cargo(
             "tests",
             &["test", "--workspace", "--all-features"],
@@ -106,17 +169,42 @@ fn run_dependency_policy(skipped: &mut Vec<String>) -> Result<(), XtaskError> {
     if has_deny {
         run::run_step(&Step::cargo("dependency policy", &["deny", "check"]))
     } else if is_ci_build() {
-        Err(XtaskError::Usage(
-            "cargo-deny is required on a CI build (cargo install cargo-deny --locked)".to_owned(),
-        ))
+        let hint: String = install_hint(DENY_TOOL);
+        let message: String = format!("cargo-deny is required on a CI build ({hint})");
+
+        Err(XtaskError::Usage(message))
     } else {
-        skipped.push(
-            "dependency policy: cargo-deny is not installed (cargo install cargo-deny --locked)"
-                .to_owned(),
-        );
+        let hint: String = install_hint(DENY_TOOL);
+        let reason: String = format!("dependency policy: cargo-deny is not installed ({hint})");
+
+        skipped.push(reason);
         Ok(())
     } // End of if has_deny.
 } // End of fn run_dependency_policy.
+
+/// The command installing a cargo tool at the version `ci/tools.toml` pins, as CI installs it.
+fn install_hint(tool: &str) -> String {
+    let path: PathBuf = run::workspace_root().join(fuzz::TOOLS_FILE);
+    // An unreadable tools file only costs the hint its version (install_command then points at
+    // the file), so the read error is dropped on purpose.
+    let tools_text: String = std::fs::read_to_string(&path).unwrap_or_default();
+
+    install_command(&tools_text, tool)
+} // End of fn install_hint.
+
+/// `cargo install <tool> --locked --version <pin>` with the `[cargo-tools]` pin of a tools
+/// file; without a pin the command points at the file for the version.
+fn install_command(tools_text: &str, tool: &str) -> String {
+    let pinned: Option<&str> = fuzz::pin_value(tools_text, CARGO_TOOLS_SECTION, tool);
+
+    match pinned {
+        Some(version) => format!("cargo install {tool} --locked --version {version}"),
+        None => format!(
+            "cargo install {tool} --locked --version <its [{CARGO_TOOLS_SECTION}] pin in {}>",
+            fuzz::TOOLS_FILE
+        ),
+    } // End of match pinned.
+} // End of fn install_command.
 
 /// The GUI frontend, relative to the workspace root.
 const FRONTEND_DIR: &str = "crates/candor-gui/frontend";
@@ -243,25 +331,35 @@ pub fn recovery_metrics(args: &[String]) -> Result<(), XtaskError> {
     Ok(())
 } // End of fn recovery_metrics.
 
-/// The output folder: `--out DIR`, else `CARGO_TARGET_DIR`, else `<workspace>/target`.
+/// The output folder: `--out DIR`, else the cargo target folder.
 fn metrics_folder(args: &[String]) -> Result<String, XtaskError> {
+    let out: Option<String> = out_argument(args)?;
+
+    match out {
+        Some(folder) => Ok(folder),
+        None => default_metrics_folder(),
+    } // End of match out.
+} // End of fn metrics_folder.
+
+/// The folder `--out DIR` names; `None` without arguments; a usage error otherwise.
+fn out_argument(args: &[String]) -> Result<Option<String>, XtaskError> {
     match args {
-        [] => default_metrics_folder(),
-        [flag, folder] if is_out_flag(flag) => Ok(folder.clone()),
+        [] => Ok(None),
+        [flag, folder] if is_out_flag(flag) => Ok(Some(folder.clone())),
         _ => Err(XtaskError::Usage(METRICS_USAGE.to_owned())),
     } // End of match args.
-} // End of fn metrics_folder.
+} // End of fn out_argument.
 
 /// True for the `--out` flag.
 fn is_out_flag(flag: &str) -> bool {
     flag == "--out"
 } // End of fn is_out_flag.
 
-/// `CARGO_TARGET_DIR` when set, else `<workspace>/target`; a folder name that is not Unicode
-/// is refused rather than converted lossily.
+/// The cargo target folder (`target_directory` of `cargo metadata`, which honours
+/// `CARGO_TARGET_DIR` and the `build.target-dir` of `.cargo/config.toml`); a folder name that
+/// is not Unicode is refused rather than converted lossily.
 fn default_metrics_folder() -> Result<String, XtaskError> {
-    let folder: PathBuf = std::env::var_os("CARGO_TARGET_DIR")
-        .map_or_else(|| run::workspace_root().join("target"), PathBuf::from);
+    let folder: PathBuf = checks::target_directory()?;
 
     folder.into_os_string().into_string().map_err(|_| {
         XtaskError::Usage(format!("the target folder is not Unicode; {METRICS_USAGE}"))
@@ -295,6 +393,55 @@ mod tests {
         assert_eq!(metrics_folder(&out).unwrap(), "D:/metrics");
         assert!(metrics_folder(&wrong).is_err());
         assert!(metrics_folder(&extra).is_err());
-        assert!(metrics_folder(&[]).is_ok());
+        assert_eq!(out_argument(&[]).unwrap(), None);
     } // End of fn metrics_folder_reads_out_and_refuses_other_arguments.
+
+    #[test]
+    fn a_skipped_sources_check_fails_a_ci_build() {
+        let reason = "ignored sources: git did not start";
+        let outcome = skipped_sources_reason(reason.to_owned(), BuildKind::Ci);
+
+        assert!(
+            matches!(
+                &outcome,
+                Err(XtaskError::Limitation { what, why, how })
+                    if what == SOURCES_CHECK_WHAT && why == reason && how == SOURCES_CHECK_HOW
+            ),
+            "{outcome:?}"
+        );
+    } // End of fn a_skipped_sources_check_fails_a_ci_build.
+
+    #[test]
+    fn a_skipped_sources_check_is_listed_on_a_local_run() {
+        let reason = "ignored sources: not a git work tree";
+        let outcome = skipped_sources_reason(reason.to_owned(), BuildKind::Local);
+
+        assert_eq!(outcome.unwrap(), reason);
+    } // End of fn a_skipped_sources_check_is_listed_on_a_local_run.
+
+    #[test]
+    fn install_commands_take_the_cargo_tools_pin() {
+        let tools_text = "[fuzz]\ncargo-deny = \"9.9.9\"\n\n[cargo-tools]\n# comment\n\
+                          cargo-deny = \"0.22.3\"\n";
+
+        assert_eq!(
+            install_command(tools_text, DENY_TOOL),
+            "cargo install cargo-deny --locked --version 0.22.3"
+        );
+        assert_eq!(
+            install_command(tools_text, NEXTEST_TOOL),
+            "cargo install cargo-nextest --locked --version <its [cargo-tools] pin in ci/tools.toml>"
+        );
+    } // End of fn install_commands_take_the_cargo_tools_pin.
+
+    #[test]
+    fn the_committed_tools_file_pins_every_hinted_tool() {
+        for tool in [NEXTEST_TOOL, DENY_TOOL] {
+            let hint = install_hint(tool);
+            let prefix = format!("cargo install {tool} --locked --version ");
+            let is_pinned = hint.starts_with(&prefix) && !hint.contains('<');
+
+            assert!(is_pinned, "{hint}");
+        } // End of for tool.
+    } // End of fn the_committed_tools_file_pins_every_hinted_tool.
 } // End of mod tests.

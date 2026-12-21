@@ -5,10 +5,17 @@
 //! - unsafe policy: every crate root of every workspace crate except `candor-os-windows` and
 //!   `candor-elevated` declares `#![forbid(unsafe_code)]`;
 //! - write barrier (part H.2.5): the raw-read modules never name a write access right
-//!   (`GENERIC_WRITE`, `FILE_GENERIC_WRITE`, `GENERIC_ALL`).
+//!   (`GENERIC_WRITE`, `FILE_GENERIC_WRITE`, `GENERIC_ALL`);
+//! - ignored sources: git ignores no workspace target's source file, so a fresh clone holds
+//!   every file the build needs (skipped, not failed, when git cannot answer).
+//!
+//! It also reads the cargo target folder ([`target_directory`]) for the tasks that write
+//! reports there.
 
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
 
 use serde_json::Value;
 
@@ -91,6 +98,42 @@ const VIRTUAL_DISK_MODULE: &str = "crates/candor-os-windows/src/virtual_disk.rs"
 /// The read-only attach flag [`VIRTUAL_DISK_MODULE`] must name.
 const READ_ONLY_ATTACH_FLAG: &str = "ATTACH_VIRTUAL_DISK_FLAG_READ_ONLY";
 
+/// The name of the ignored-sources check, as printed and as listed when skipped.
+const IGNORED_SOURCES_CHECK: &str = "ignored sources";
+
+/// The program the ignored-sources check asks.
+const GIT_PROGRAM: &str = "git";
+
+/// The most paths one `git check-ignore` call is given, so the command line stays short.
+const CHECK_IGNORE_BATCH: usize = 64;
+
+/// `git check-ignore` exit code: at least one path is ignored (they are printed).
+const CHECK_IGNORE_SOME_IGNORED: i32 = 0;
+
+/// `git check-ignore` exit code: no path is ignored.
+const CHECK_IGNORE_NONE_IGNORED: i32 = 1;
+
+/// Git exit code for a fatal error, such as a folder outside any git work tree.
+const GIT_FATAL: i32 = 128;
+
+/// The result of a check that needs a tool the machine may lack.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CheckOutcome {
+    /// The check ran and found nothing wrong.
+    Passed,
+    /// The check could not run here; the text names the check and says why.
+    Skipped(String),
+} // End of enum CheckOutcome.
+
+/// What `git check-ignore` said about a list of paths.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum GitAnswer {
+    /// The paths git ignores, as git printed them (empty when none is ignored).
+    Ignored(Vec<String>),
+    /// Git could not answer: it did not start, or the folder is not in a git work tree.
+    Unavailable(String),
+} // End of enum GitAnswer.
+
 /// Runs `cargo metadata` for every platform and feature and parses it.
 pub fn load_metadata() -> Result<Value, XtaskError> {
     let cargo: String = run::cargo();
@@ -107,6 +150,28 @@ pub fn load_metadata() -> Result<Value, XtaskError> {
 
     serde_json::from_str(&text).map_err(|error| XtaskError::Metadata(error.to_string()))
 } // End of fn load_metadata.
+
+/// The cargo target folder: `target_directory` of `cargo metadata --no-deps`, run from the
+/// workspace root, so `CARGO_TARGET_DIR` and the `build.target-dir` of `.cargo/config.toml`
+/// are both honoured exactly as the build honours them.
+pub fn target_directory() -> Result<PathBuf, XtaskError> {
+    let cargo: String = run::cargo();
+    let text: String = run::capture(
+        &cargo,
+        &["metadata", "--format-version", "1", "--no-deps", "--locked"],
+    )?;
+    let metadata: Value =
+        serde_json::from_str(&text).map_err(|error| XtaskError::Metadata(error.to_string()))?;
+
+    target_directory_of(&metadata)
+} // End of fn target_directory.
+
+/// Reads `target_directory` from parsed `cargo metadata` output.
+fn target_directory_of(metadata: &Value) -> Result<PathBuf, XtaskError> {
+    let folder: &str = str_field(metadata, "target_directory")?;
+
+    Ok(PathBuf::from(folder))
+} // End of fn target_directory_of.
 
 /// The names of every crate `crate_name` links on the shipped target, from
 /// `cargo tree -e normal --target x86_64-pc-windows-msvc`. Unlike `cargo metadata`, which
@@ -243,6 +308,144 @@ pub fn check_raw_read_access() -> Result<(), XtaskError> {
 
     finish("raw-read write barrier", violations)
 } // End of fn check_raw_read_access.
+
+/// Fails when git ignores the source file of any workspace target (library, binary, test,
+/// bench, example or build script): an ignored file is never committed, so a fresh clone
+/// cannot build it (the case of `crates/candor-testkit/src/bin/`, once hidden by the
+/// repository root's `[Bb]in/` rule). The ignore rules alone decide (`--no-index`), so a
+/// force-added file cannot hide a rule that drops its siblings. When git does not start or
+/// the workspace is not in a git work tree, the check is skipped, not failed.
+pub fn check_sources_not_ignored(metadata: &Value) -> Result<CheckOutcome, XtaskError> {
+    let root: &Path = Path::new(str_field(metadata, "workspace_root")?);
+    let sources: Vec<String> = target_sources(metadata, root)?;
+    let answer: GitAnswer = ignored_paths(GIT_PROGRAM, root, &sources)?;
+
+    match answer {
+        GitAnswer::Ignored(ignored) => {
+            let violations: Vec<String> = ignored
+                .iter()
+                .map(|path| format!("{path} is git-ignored, so a fresh clone lacks it"))
+                .collect();
+
+            finish(IGNORED_SOURCES_CHECK, violations).map(|()| CheckOutcome::Passed)
+        }
+        GitAnswer::Unavailable(reason) => {
+            println!("    {IGNORED_SOURCES_CHECK}: skipped ({reason})");
+            Ok(CheckOutcome::Skipped(format!(
+                "{IGNORED_SOURCES_CHECK}: {reason}"
+            )))
+        }
+    } // End of match answer.
+} // End of fn check_sources_not_ignored.
+
+/// The source file of every target of every workspace package: relative to `root` with `/`
+/// separators when it lies under `root`, else as `cargo metadata` wrote it.
+fn target_sources(metadata: &Value, root: &Path) -> Result<Vec<String>, XtaskError> {
+    let mut sources: Vec<String> = Vec::new();
+
+    for package in workspace_packages(metadata)? {
+        for target in array_field(package, "targets")? {
+            let source: &Path = Path::new(str_field(target, "src_path")?);
+
+            sources.push(git_path(source, root));
+        } // End of for target.
+    } // End of for package.
+
+    Ok(sources)
+} // End of fn target_sources.
+
+/// `source` relative to `root`, components joined with `/` (the form git prints), or the
+/// whole path when it lies outside `root`.
+fn git_path(source: &Path, root: &Path) -> String {
+    let relative: Option<&Path> = source.strip_prefix(root).ok();
+
+    match relative {
+        Some(relative) => {
+            let parts: Vec<Cow<'_, str>> = relative
+                .components()
+                .map(|component| component.as_os_str().to_string_lossy())
+                .collect();
+
+            parts.join("/")
+        }
+        None => source.to_string_lossy().into_owned(),
+    } // End of match relative.
+} // End of fn git_path.
+
+/// Asks git which of `paths` (relative to `root`) its ignore rules exclude, in batches of
+/// [`CHECK_IGNORE_BATCH`]; the first batch git cannot answer ends the question.
+fn ignored_paths(program: &str, root: &Path, paths: &[String]) -> Result<GitAnswer, XtaskError> {
+    let mut ignored: Vec<String> = Vec::new();
+
+    for batch in paths.chunks(CHECK_IGNORE_BATCH) {
+        let answer: GitAnswer = check_ignore_batch(program, root, batch)?;
+
+        match answer {
+            GitAnswer::Ignored(found) => ignored.extend(found),
+            GitAnswer::Unavailable(reason) => return Ok(GitAnswer::Unavailable(reason)),
+        } // End of match answer.
+    } // End of for batch.
+
+    Ok(GitAnswer::Ignored(ignored))
+} // End of fn ignored_paths.
+
+/// One `git check-ignore --no-index` call over `batch`, run in `root`.
+fn check_ignore_batch(
+    program: &str,
+    root: &Path,
+    batch: &[String],
+) -> Result<GitAnswer, XtaskError> {
+    let started: std::io::Result<Output> = Command::new(program)
+        .args(["check-ignore", "--no-index", "--"])
+        .args(batch)
+        .current_dir(root)
+        .stdin(Stdio::null())
+        .output();
+
+    match started {
+        Ok(output) => {
+            let stdout: String = String::from_utf8_lossy(&output.stdout).into_owned();
+            let stderr: String = String::from_utf8_lossy(&output.stderr).into_owned();
+
+            answer_of(output.status.code(), &stdout, &stderr)
+        }
+        Err(error) => Ok(GitAnswer::Unavailable(format!(
+            "{program} did not start ({error})"
+        ))),
+    } // End of match started.
+} // End of fn check_ignore_batch.
+
+/// Reads a `git check-ignore` result: exit 0 prints the ignored paths, exit 1 means none is
+/// ignored, exit 128 means git could not answer (the first line of its error says why); any
+/// other exit is an error.
+fn answer_of(code: Option<i32>, stdout: &str, stderr: &str) -> Result<GitAnswer, XtaskError> {
+    match code {
+        Some(CHECK_IGNORE_SOME_IGNORED) => {
+            let ignored: Vec<String> = stdout
+                .lines()
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .map(str::to_owned)
+                .collect();
+
+            Ok(GitAnswer::Ignored(ignored))
+        }
+        Some(CHECK_IGNORE_NONE_IGNORED) => Ok(GitAnswer::Ignored(Vec::new())),
+        Some(GIT_FATAL) => {
+            let reason: &str = stderr
+                .lines()
+                .map(str::trim)
+                .find(|line| !line.is_empty())
+                .unwrap_or("git could not answer");
+
+            Ok(GitAnswer::Unavailable(reason.to_owned()))
+        }
+        _ => Err(XtaskError::StepFailed {
+            step: format!("{GIT_PROGRAM} check-ignore"),
+            code,
+        }),
+    } // End of match code.
+} // End of fn answer_of.
 
 /// The violations of one raw-read module.
 fn module_violations(root: &Path, module: &str) -> Vec<String> {
@@ -605,4 +808,112 @@ mod tests {
     fn the_real_raw_read_modules_pass_the_write_barrier() {
         assert!(check_raw_read_access().is_ok());
     } // End of fn the_real_raw_read_modules_pass_the_write_barrier.
+
+    #[test]
+    fn the_target_directory_is_read_from_the_metadata() {
+        let metadata = json!({"target_directory": "D:/example/target"});
+
+        assert_eq!(
+            target_directory_of(&metadata).unwrap(),
+            PathBuf::from("D:/example/target")
+        );
+        assert!(target_directory_of(&json!({})).is_err());
+    } // End of fn the_target_directory_is_read_from_the_metadata.
+
+    #[test]
+    fn target_sources_cover_every_member_target_relative_to_the_root() {
+        let root: PathBuf = PathBuf::from("work");
+        let child: PathBuf = root.join("crates").join("kit").join("src").join("bin");
+        let child_source: PathBuf = child.join("child.rs");
+        let outside: PathBuf = PathBuf::from("elsewhere").join("lib.rs");
+        let metadata = json!({
+            "workspace_members": ["kit"],
+            "packages": [
+                {"id": "kit", "name": "kit", "targets": [
+                    {"kind": ["bin"], "src_path": child_source.to_string_lossy()},
+                    {"kind": ["lib"], "src_path": outside.to_string_lossy()}
+                ]},
+                {"id": "dep", "name": "dep", "targets": [
+                    {"kind": ["lib"], "src_path": "dep.rs"}
+                ]}
+            ]
+        });
+
+        let sources: Vec<String> = target_sources(&metadata, &root).unwrap();
+
+        assert_eq!(
+            sources,
+            vec![
+                "crates/kit/src/bin/child.rs".to_owned(),
+                outside.to_string_lossy().into_owned()
+            ]
+        );
+    } // End of fn target_sources_cover_every_member_target_relative_to_the_root.
+
+    #[test]
+    fn check_ignore_exit_codes_are_read() {
+        let some = answer_of(Some(0), "target/a.rs\n\ntarget/b.rs\n", "").unwrap();
+        let none = answer_of(Some(1), "", "").unwrap();
+        let fatal = answer_of(Some(128), "", "\nfatal: not a git repository\n").unwrap();
+        let fatal_silent = answer_of(Some(128), "", "").unwrap();
+
+        assert_eq!(
+            some,
+            GitAnswer::Ignored(vec!["target/a.rs".to_owned(), "target/b.rs".to_owned()])
+        );
+        assert_eq!(none, GitAnswer::Ignored(Vec::new()));
+        assert_eq!(
+            fatal,
+            GitAnswer::Unavailable("fatal: not a git repository".to_owned())
+        );
+        assert!(matches!(fatal_silent, GitAnswer::Unavailable(_)));
+        assert!(matches!(
+            answer_of(Some(2), "", ""),
+            Err(XtaskError::StepFailed { code: Some(2), .. })
+        ));
+        assert!(answer_of(None, "", "").is_err());
+    } // End of fn check_ignore_exit_codes_are_read.
+
+    #[test]
+    fn a_missing_git_is_a_skip_not_a_failure() {
+        let root: PathBuf = run::workspace_root();
+        let paths: Vec<String> = vec!["xtask/src/main.rs".to_owned()];
+
+        let answer = ignored_paths("candor-no-such-git-program", &root, &paths).unwrap();
+
+        assert!(matches!(answer, GitAnswer::Unavailable(_)));
+    } // End of fn a_missing_git_is_a_skip_not_a_failure.
+
+    #[test]
+    fn git_reports_a_planted_ignored_source_and_keeps_the_test_child() {
+        let root: PathBuf = run::workspace_root();
+        let paths: Vec<String> = vec![
+            "crates/candor-testkit/src/bin/candor-test-child.rs".to_owned(),
+            "xtask/src/main.rs".to_owned(),
+            "target/planted.rs".to_owned(),
+        ];
+
+        let answer = ignored_paths(GIT_PROGRAM, &root, &paths).unwrap();
+
+        // A machine without git, or a source copy outside git, cannot answer: that is a skip.
+        if let GitAnswer::Ignored(ignored) = answer {
+            assert_eq!(ignored, vec!["target/planted.rs".to_owned()]);
+        } // End of if let git answered.
+    } // End of fn git_reports_a_planted_ignored_source_and_keeps_the_test_child.
+
+    #[test]
+    fn batches_are_joined_into_one_answer() {
+        let root: PathBuf = run::workspace_root();
+        let mut paths: Vec<String> = (0..CHECK_IGNORE_BATCH)
+            .map(|index| format!("xtask/src/kept_{index}.rs"))
+            .collect();
+
+        paths.push("target/planted_last.rs".to_owned());
+
+        let answer = ignored_paths(GIT_PROGRAM, &root, &paths).unwrap();
+
+        if let GitAnswer::Ignored(ignored) = answer {
+            assert_eq!(ignored, vec!["target/planted_last.rs".to_owned()]);
+        } // End of if let git answered.
+    } // End of fn batches_are_joined_into_one_answer.
 } // End of mod tests.

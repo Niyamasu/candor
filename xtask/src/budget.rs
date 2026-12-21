@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+use crate::checks;
 use crate::run::{self, XtaskError};
 
 /// One mebibyte.
@@ -84,8 +85,13 @@ struct Options {
 
 /// Runs the three measurements, writes the report and checks the budgets.
 pub fn run(args: &[String]) -> Result<(), XtaskError> {
-    let (options, out_dir): (Options, PathBuf) = parse_args(args)?;
+    let (options, out_argument): (Options, Option<PathBuf>) = parse_args(args)?;
     require_test_root()?;
+
+    let out_dir: PathBuf = match out_argument {
+        Some(folder) => folder,
+        None => default_out_dir()?,
+    }; // End of match out_argument.
 
     let runs: [(&str, u64); 3] = [
         ("synthetic", options.entries),
@@ -118,10 +124,10 @@ fn default_options() -> Options {
     }
 } // End of fn default_options.
 
-/// Reads `--entries`, `--files`, `--samples` and `--out`.
-fn parse_args(args: &[String]) -> Result<(Options, PathBuf), XtaskError> {
+/// Reads `--entries`, `--files`, `--samples` and `--out` (`None` when `--out` is not given).
+fn parse_args(args: &[String]) -> Result<(Options, Option<PathBuf>), XtaskError> {
     let mut options: Options = default_options();
-    let mut out_dir: PathBuf = default_out_dir();
+    let mut out_dir: Option<PathBuf> = None;
     for pair in args.chunks(2) {
         let [flag, value] = pair else {
             return Err(usage_error());
@@ -131,7 +137,7 @@ fn parse_args(args: &[String]) -> Result<(Options, PathBuf), XtaskError> {
             "--entries" => options.entries = positive(flag, value)?,
             "--files" => options.files = positive(flag, value)?,
             "--samples" => options.samples = positive(flag, value)?,
-            "--out" => out_dir = PathBuf::from(value),
+            "--out" => out_dir = Some(PathBuf::from(value)),
             _ => return Err(usage_error()),
         } // End of match flag.
     } // End of for pair.
@@ -155,12 +161,12 @@ fn positive(flag: &str, value: &str) -> Result<u64, XtaskError> {
         .ok_or_else(|| XtaskError::Usage(format!("{flag} needs a positive whole number")))
 } // End of fn positive.
 
-/// `<target dir>/budget`, from `CARGO_TARGET_DIR` or the workspace `target` folder.
-fn default_out_dir() -> PathBuf {
-    let target: PathBuf = std::env::var_os("CARGO_TARGET_DIR")
-        .map_or_else(|| run::workspace_root().join("target"), PathBuf::from);
+/// `<target dir>/budget`, the target folder being `target_directory` of `cargo metadata`
+/// (which honours `CARGO_TARGET_DIR` and the `build.target-dir` of `.cargo/config.toml`).
+fn default_out_dir() -> Result<PathBuf, XtaskError> {
+    let target: PathBuf = checks::target_directory()?;
 
-    target.join("budget")
+    Ok(target.join("budget"))
 } // End of fn default_out_dir.
 
 /// Fails with a limitation when `CANDOR_TEST_ROOT` is not set (the on-disk run needs it).
@@ -402,7 +408,7 @@ mod tests {
 
         assert_eq!(options.files, 10);
         assert_eq!(options.entries, DEFAULT_ENTRIES);
-        assert_eq!(out, PathBuf::from("x"));
+        assert_eq!(out, Some(PathBuf::from("x")));
         assert!(parse_args(&["--files".to_owned(), "0".to_owned()]).is_err());
         assert!(parse_args(&["--files".to_owned()]).is_err());
     } // End of fn options_parse_and_reject_bad_values.
